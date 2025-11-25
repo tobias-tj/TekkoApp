@@ -173,9 +173,24 @@ class _AdminBooksScreenState extends State<AdminBooksScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: ElevatedButton(
-                          onPressed: () {
-                            Navigator.pop(context);
-                            // context.read<BookBloc>().add(BookToggleVisibility(book.id));
+                          onPressed: () async {
+                            final token = await StorageUtils.getString('token');
+
+                            if (isVisible) {
+                              // Ocultar libro → bloquear
+                              context.read<BookBloc>().add(
+                                    CreateBlockBookRequested(
+                                        token: token!, bookId: book.libroId),
+                                  );
+                              Navigator.pop(context);
+                            } else {
+                              // Mostrar libro → desbloquear
+                              context.read<BookBloc>().add(
+                                    DeleteBlockBookRequested(
+                                        token: token!, bookId: book.libroId),
+                                  );
+                              Navigator.pop(context);
+                            }
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor:
@@ -226,7 +241,7 @@ class _AdminBooksScreenState extends State<AdminBooksScreen> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    "Debes alcanzar el Nivel $requiredLevel para desbloquear este filtro.",
+                    "Debes alcanzar el Nivel $requiredLevel para desbloquear esta sección.",
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 20),
@@ -262,6 +277,11 @@ class _AdminBooksScreenState extends State<AdminBooksScreen> {
                   paginatedBooks.addAll(state.booksList.booksListData);
                   isLoadingMore = false;
                 });
+              }
+
+              if (state is BlockBookSuccess ||
+                  state is DeleteBlockBookSuccess) {
+                _fetchPaginatedBooks(reset: true);
               }
 
               if (state is BookError) {
@@ -471,7 +491,7 @@ class _AdminBooksScreenState extends State<AdminBooksScreen> {
   // ---------------------------------------------------------------------------
 
   Widget _buildBookCard(BuildContext context, Books book) {
-    final isVisible = book.isVisible!;
+    final isVisible = book.isVisible;
 
     return Card(
       elevation: 5,
