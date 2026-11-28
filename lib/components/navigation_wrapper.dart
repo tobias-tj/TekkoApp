@@ -9,8 +9,7 @@ class NavigationWrapper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final currentRouteName =
-        GoRouter.of(context).routeInformationProvider.value.location;
+    final currentRouteName = GoRouterState.of(context).uri.path;
 
     final Map<String, int> routesIndex = {
       '/home': 0,

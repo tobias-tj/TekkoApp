@@ -4,16 +4,14 @@ import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:tekko/styles/app_colors.dart';
-import 'package:url_launcher/url_launcher_string.dart';
 
 class MoreInfoScreen extends StatelessWidget {
   const MoreInfoScreen({super.key});
 
   Future<void> _launchURL(String url) async {
-    if (await canLaunchUrlString(url)) {
-      await launch(url);
-    } else {
-      throw 'No se pudo abrir $url';
+    final uri = Uri.parse(url);
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+      throw Exception('No se pudo abrir $url');
     }
   }
 

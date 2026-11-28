@@ -269,7 +269,7 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Image.asset("assets/images/shibaIcon.png", width: 70),
+        Image.asset("assets/images/tekko_wink.png", height: 70),
         const SizedBox(height: 10),
         const Text(
           'TEKKO',

@@ -10,8 +10,7 @@ class NavigationAdminWrapper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Obtener el nombre de la ruta actual
-    final currentRouteName =
-        GoRouter.of(context).routeInformationProvider.value.location;
+    final currentRouteName = GoRouterState.of(context).uri.path;
 
     // Mapa de nombres de rutas e índices
     final Map<String, int> routesIndex = {
