@@ -8,7 +8,7 @@ environment:
   flutter: ">=3.41.0"
 
 dependencies:
-  animate_do: ^4.2.0
+  animate_do: ^5.1.0
   audioplayers: ^6.7.1
   bloc: ^9.2.2
   confetti: ^0.8.0
@@ -22,7 +22,7 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_bloc: ^9.1.2
-  flutter_datetime_picker_plus: ^2.2.0
+  flutter_datetime_picker_plus: ^2.4.1
   flutter_dotenv: ^6.0.2
   flutter_hooks: ^0.21.3+1
   flutter_local_notifications: ^22.3.3
@@ -33,9 +33,9 @@ dependencies:
   gal: ^3.0.1
   geolocator: ^14.1.2
   go_router: ^17.5.0
-  google_mobile_ads: ^6.0.0
+  google_mobile_ads: ^9.2.0
   google_sign_in: ^7.2.0
-  hugeicons: ^0.0.7
+  hugeicons: ">=0.0.7 <1.0.0"
   intl: ^0.20.2
   latlong2: ^0.10.1
   lottie: ^3.7.0
