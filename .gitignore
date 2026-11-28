@@ -14,6 +14,13 @@ migrate_working_dir/
 
 *.env
 .env/
+!.env.template
+
+# Firebase / Google Cloud configuration (keep local, never commit)
+**/google-services.json
+**/GoogleService-Info.plist
+!**/google-services.json.example
+!**/GoogleService-Info.plist.example
 
 # IntelliJ related
 *.iml
