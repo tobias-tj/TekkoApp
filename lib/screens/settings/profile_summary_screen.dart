@@ -212,10 +212,10 @@ class _ProfileSummaryScreenState extends State<ProfileSummaryScreen> {
                 delay: const Duration(milliseconds: 300),
                 child: _isEditing
                     ? _buildEditableCardField('Edad del Niño/a', _ageController,
-                        icon: HugeIcons.strokeRoundedArrangeByNumbers19,
+                        icon: HugeIcons.strokeRoundedArrangeByNumbersOne9,
                         isNumber: true)
                     : _buildInfoCardWithIcon(
-                        HugeIcons.strokeRoundedArrangeByNumbers19,
+                        HugeIcons.strokeRoundedArrangeByNumbersOne9,
                         'Edad del Niño/a',
                         '${widget.profile.age} años'),
               ),
