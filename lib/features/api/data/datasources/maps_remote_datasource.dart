@@ -34,13 +34,11 @@ class MapsRemoteDatasource {
     try {
       final response = await dio.get(ApiConstants.getMapsDetails,
           options: Options(headers: {
-            'Authorization': 'Bearer ${token}',
+            'Authorization': 'Bearer $token',
           }));
 
       if (response.data['success'] == true) {
         final List<dynamic> dataList = response.data['data'];
-
-        print('Se recupero correctamente los datos--> ${dataList}');
 
         return dataList
             .map((data) => GetMapsDto(

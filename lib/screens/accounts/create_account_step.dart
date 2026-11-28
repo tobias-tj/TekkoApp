@@ -52,8 +52,6 @@ class _CreateAccountStepState extends State<CreateAccountStep> {
 
     await prefs.setString('userName', _nameController.text);
     await prefs.setInt('userAge', int.tryParse(_ageController.text) ?? 0);
-
-    print('Datos guardados: ${_nameController.text}, ${_ageController.text}');
   }
 
   void _goToNextStep() async {

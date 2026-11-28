@@ -17,7 +17,6 @@ class FirebaseMessageService {
   static Future<void> firebaseMessagingBackgroundHandler(
       RemoteMessage message) async {
     await Firebase.initializeApp();
-    debugPrint("📩 Notificación recibida en background: ${message.messageId}");
   }
 
   static Future<void> initialize() async {
@@ -39,7 +38,6 @@ class FirebaseMessageService {
       onDidReceiveNotificationResponse: (response) {
         final payload = response.payload;
         if (payload != null && payload.isNotEmpty) {
-          debugPrint("🔗 Notificación presionada con payload: $payload");
           appRouter.goNamed(payload);
         }
       },
@@ -74,13 +72,11 @@ class FirebaseMessageService {
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
       final payload = message.data['payload'];
       if (payload != null && payload.isNotEmpty) {
-        debugPrint("🔗 Notificación presionada con payload: $payload");
         appRouter.goNamed(payload);
       }
     });
 
-    final token = await _firebaseMessaging.getToken();
-    debugPrint("📱 Token FCM del dispositivo: $token");
+    await _firebaseMessaging.getToken();
   }
 
   static Future<void> showLocalNotification({

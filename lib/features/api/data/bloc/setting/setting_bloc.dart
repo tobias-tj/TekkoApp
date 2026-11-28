@@ -74,7 +74,6 @@ class SettingBloc extends Bloc<SettingEvent, SettingState> {
       emit(SettingUpdatePinTokenSuccess(
           message: 'PIN actualizado correctamente'));
     } catch (e) {
-      print('Error actualizando PIN: $e');
       emit(SettingError(
         message: e.toString(), // Ya viene el mensaje directo
       ));

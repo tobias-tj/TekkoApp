@@ -85,7 +85,7 @@ class DrawingGame extends FlameGame with PanDetector {
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       return byteData?.buffer.asUint8List();
     } catch (e) {
-      print('❌ Error al exportar imagen: $e');
+      debugPrint('Error al exportar imagen: $e');
       return null;
     }
   }

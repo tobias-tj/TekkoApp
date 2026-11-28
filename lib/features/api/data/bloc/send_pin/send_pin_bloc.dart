@@ -27,10 +27,6 @@ class SendPinBloc extends Bloc<SendPinEvent, SendPinState> {
       /// 🔹 Track en Firebase
       await analytics.logEvent(
         name: 'send_pin_requested',
-        parameters: {
-          'token_length': event.token.length,
-          'timestamp': DateTime.now().toIso8601String(),
-        },
       );
       emit(SendPinSuccess(
           message: 'Se ha enviado el PIN al correo electrónico'));

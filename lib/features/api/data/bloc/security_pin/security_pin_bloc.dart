@@ -64,11 +64,6 @@ class SecurityPinBloc extends Bloc<SecurityPinEvent, SecurityPinState> {
       await sendPinByEmail(event.token);
       await analytics.logEvent(
         name: 'resend_security_pin_requested',
-        parameters: {
-          'token_length': event.token.length,
-          'email': event.email,
-          'timestamp': DateTime.now().toIso8601String(),
-        },
       );
 
       await FirebaseMessageService.showLocalNotification(

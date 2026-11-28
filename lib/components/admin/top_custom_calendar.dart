@@ -52,10 +52,7 @@ class _TopCustomCalendarState extends State<TopCustomCalendar> {
             left: 0,
             right: 0,
             child: CustomCalendar(
-              onDateSelected: (date) {
-                print('Fecha seleccionada desde padre: $date');
-                // Aquí puedes hacer lo que necesites con la fecha
-              },
+              onDateSelected: (_) {},
             ),
           )
         ],

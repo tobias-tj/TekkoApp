@@ -7,12 +7,6 @@ class VerifySecurityPinUseCase {
   VerifySecurityPinUseCase({required this.repository});
 
   Future<Map<String, dynamic>> call(SecurityModel securityModel) async {
-    try {
-      final response = await repository.accessParentPin(securityModel);
-      return response;
-    } catch (e) {
-      print('Error in VerifySecurityPinUseCase: $e');
-      rethrow;
-    }
+    return repository.accessParentPin(securityModel);
   }
 }
