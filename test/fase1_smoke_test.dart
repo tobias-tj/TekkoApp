@@ -1,3 +1,4 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -14,21 +15,36 @@ void main() {
     await initializeDateFormatting('es_PY');
   });
 
-  group('Persistencia local (SharedPreferences)', () {
+  group('Persistencia local y almacenamiento seguro de sesión', () {
     setUp(() {
       SharedPreferences.setMockInitialValues({});
+      FlutterSecureStorage.setMockInitialValues({});
     });
 
-    test('StorageUtils guarda, lee y limpia valores', () async {
+    test('StorageUtils guarda token en almacenamiento seguro (no en SharedPreferences)', () async {
       await StorageUtils.setString('token', 'jwt-test-token');
       await StorageUtils.setInt('activity_counter', 2);
 
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('token'), isNull);
       expect(await StorageUtils.getString('token'), 'jwt-test-token');
       expect(await StorageUtils.getInt('activity_counter'), 2);
 
       await StorageUtils.clearStorage();
       expect(await StorageUtils.getString('token'), isNull);
       expect(await StorageUtils.getInt('activity_counter'), isNull);
+    });
+
+    test('StorageUtils migra token legado de SharedPreferences a seguro y lo limpia', () async {
+      SharedPreferences.setMockInitialValues({'token': 'legacy-jwt-token'});
+      FlutterSecureStorage.setMockInitialValues({});
+
+      final migrated = await StorageUtils.getString('token');
+      expect(migrated, 'legacy-jwt-token');
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('token'), isNull);
+      expect(await StorageUtils.getString('token'), 'legacy-jwt-token');
     });
 
     test('FavoritesService agrega, consulta y elimina favoritos', () async {
