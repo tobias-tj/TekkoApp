@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:tekko/features/api/data/maps/map_client.dart';
+import 'package:tekko/features/core/constants/map_constants.dart';
 
 class MapDialog extends StatefulWidget {
   final Position initialPosition;
@@ -84,10 +85,8 @@ class MapDialogState extends State<MapDialog> {
                   ),
                   children: [
                     TileLayer(
-                      urlTemplate:
-                          "https://api.maptiler.com/maps/streets/{z}/{x}/{y}.png?key=N1UuPpbGdpT4O1xEFQB1",
-                      subdomains: const ['a', 'b', 'c'],
-                      userAgentPackageName: 'com.tekko.app',
+                      urlTemplate: MapConstants.streetsTileUrlTemplate,
+                      userAgentPackageName: MapConstants.userAgentPackageName,
                     ),
                     MarkerLayer(
                       markers: [

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:tekko/features/api/data/bloc/maps/map_bloc.dart';
+import 'package:tekko/features/core/constants/map_constants.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
 import 'package:tekko/styles/app_colors.dart';
 
@@ -205,9 +206,10 @@ class _MapsScreenState extends State<MapsScreen> {
                                   children: [
                                     TileLayer(
                                       urlTemplate:
-                                          "https://api.maptiler.com/maps/streets/{z}/{x}/{y}.png?key=N1UuPpbGdpT4O1xEFQB1",
+                                          MapConstants.streetsTileUrlTemplate,
                                       tileProvider: NetworkTileProvider(),
-                                      userAgentPackageName: 'com.tekko.app',
+                                      userAgentPackageName:
+                                          MapConstants.userAgentPackageName,
                                     ),
                                     MarkerLayer(
                                       markers: [

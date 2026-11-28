@@ -10,6 +10,7 @@ import 'package:tekko/features/api/data/models/create_list_map_dto.dart';
 import 'package:tekko/features/api/data/models/create_map_dto.dart';
 import 'package:tekko/features/api/data/models/get_maps_dto.dart';
 import 'package:tekko/features/api/data/models/update_map_dto.dart';
+import 'package:tekko/features/core/constants/map_constants.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
 import 'package:tekko/screens/accounts/map_dialog.dart';
 import 'package:tekko/styles/app_colors.dart';
@@ -328,10 +329,10 @@ class _AdminMapsScreenState extends State<AdminMapsScreen> {
                                       ),
                                       children: [
                                         TileLayer(
-                                          urlTemplate:
-                                              "https://api.maptiler.com/maps/streets/{z}/{x}/{y}.png?key=N1UuPpbGdpT4O1xEFQB1",
-                                          subdomains: const ['a', 'b', 'c'],
-                                          userAgentPackageName: 'com.tekko.app',
+                                          urlTemplate: MapConstants
+                                              .streetsTileUrlTemplate,
+                                          userAgentPackageName:
+                                              MapConstants.userAgentPackageName,
                                         ),
                                         MarkerLayer(
                                           markers: [
