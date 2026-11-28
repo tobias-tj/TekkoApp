@@ -10,7 +10,7 @@ class ButtonWelcome extends StatelessWidget {
 
   void _handleTap() async {
     // Verifica si el dispositivo puede vibrar
-    if (await Vibration.hasVibrator() ?? false) {
+    if (await Vibration.hasVibrator()) {
       Vibration.vibrate(duration: 100); // Vibración de 100ms
     }
     onPressed(); // Llama a la función original del botón

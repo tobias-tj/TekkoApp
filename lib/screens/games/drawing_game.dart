@@ -92,6 +92,7 @@ class DrawingGame extends FlameGame with PanDetector {
 
   @override
   void render(Canvas canvas) {
+    super.render(canvas);
     canvas.drawPaint(Paint()..color = Colors.white);
 
     for (final stroke in strokes) {
