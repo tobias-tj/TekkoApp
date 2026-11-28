@@ -298,9 +298,8 @@ final GoRouter appRouter = GoRouter(
 
 /// Clase personalizada para eliminar animaciones de transición
 class NoTransitionPage extends CustomTransitionPage {
-  NoTransitionPage({required Widget child})
+  NoTransitionPage({required super.child})
       : super(
-          child: child,
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             return child; // Sin animación, directamente devuelve el child
           },
