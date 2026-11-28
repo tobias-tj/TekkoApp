@@ -3,13 +3,11 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:tekko/app_routes.dart';
 import 'package:tekko/features/api/data/bloc/activity/activity_bloc.dart';
 import 'package:tekko/features/api/data/bloc/book/book_bloc.dart';
-import 'package:tekko/features/api/data/bloc/donation/donation_bloc.dart';
 import 'package:tekko/features/api/data/bloc/experience/experience_bloc.dart';
 import 'package:tekko/features/api/data/bloc/maps/map_bloc.dart';
 import 'package:tekko/features/api/data/bloc/recovery/recovery_bloc.dart';
@@ -20,14 +18,12 @@ import 'package:tekko/features/api/data/bloc/task/task_bloc.dart';
 import 'package:tekko/features/api/data/datasources/auth_remote_datasource.dart';
 import 'package:tekko/features/api/data/bloc/auth_bloc.dart';
 import 'package:tekko/features/api/data/datasources/books_remote_datasource.dart';
-import 'package:tekko/features/api/data/datasources/donation_remote_datasource.dart';
 import 'package:tekko/features/api/data/datasources/kids_remote_datasource.dart';
 import 'package:tekko/features/api/data/datasources/maps_remote_datasource.dart';
 import 'package:tekko/features/api/data/datasources/parent_remote_datasource.dart';
 import 'package:tekko/features/api/data/datasources/setting_remote_datasource.dart';
 import 'package:tekko/features/api/data/repositories/auth_repository_impl.dart';
 import 'package:tekko/features/api/data/repositories/books_repository_impl.dart';
-import 'package:tekko/features/api/data/repositories/donation_repository_impl.dart';
 import 'package:tekko/features/api/data/repositories/kids_repository_impl.dart';
 import 'package:tekko/features/api/data/repositories/map_repository_impl.dart';
 import 'package:tekko/features/api/data/repositories/parent_repository_impl.dart';
@@ -35,7 +31,6 @@ import 'package:tekko/features/api/data/repositories/setting_repository_impl.dar
 import 'package:tekko/features/api/domain/usecases/create_activity.dart';
 import 'package:tekko/features/api/domain/usecases/create_block_book.dart';
 import 'package:tekko/features/api/domain/usecases/create_map_info.dart';
-import 'package:tekko/features/api/domain/usecases/create_payment.dart';
 import 'package:tekko/features/api/domain/usecases/create_task.dart';
 import 'package:tekko/features/api/domain/usecases/delete_block_book.dart';
 import 'package:tekko/features/api/domain/usecases/delete_task_by_kid.dart';
@@ -75,8 +70,6 @@ void main() async {
       FirebaseMessageService.firebaseMessagingBackgroundHandler);
   await initializeDateFormatting('es');
   await dotenv.load(fileName: ".env");
-  Stripe.publishableKey = dotenv.env['STRIPE_PUBLISHABLE_KEY']!;
-  await Stripe.instance.applySettings();
   await Firebase.initializeApp();
   await FirebaseMessageService.initialize();
   await MobileAds.instance.initialize();
@@ -239,17 +232,6 @@ final class MainApp extends StatelessWidget {
                       repository: SettingRepositoryImpl(
                           remoteDataSource: SettingRemoteDatasource(
                               dio: context.read<DioClient>().dio))))),
-          BlocProvider(
-            create: (context) => DonationBloc(
-              createPaymentIntent: CreatePaymentIntentUseCase(
-                DonationRepositoryImpl(
-                  remoteDataSource: DonationRemoteDatasource(
-                    dio: context.read<DioClient>().dio,
-                  ),
-                ),
-              ),
-            ),
-          ),
           BlocProvider(
             create: (context) => TaskBloc(
                 createTask: CreateTaskUseCases(
