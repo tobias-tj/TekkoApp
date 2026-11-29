@@ -12,7 +12,6 @@ dependencies:
   audioplayers: ^6.7.1
   bloc: ^9.2.2
   confetti: ^0.8.0
-  curved_navigation_bar: ^1.0.6
   dio: ^5.11.1
   equatable: ^2.1.0
   firebase_analytics: ^13.0.1
@@ -22,7 +21,6 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_bloc: ^9.1.2
-  flutter_datetime_picker_plus: ^2.4.1
   flutter_dotenv: ^6.0.2
   flutter_hooks: ^0.21.3+1
   flutter_local_notifications: ^22.3.3

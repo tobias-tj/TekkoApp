@@ -9,7 +9,6 @@ import 'package:tekko/components/common/tekko_confirm_dialog.dart';
 import 'package:tekko/components/common/tekko_header_bar.dart';
 import 'package:tekko/components/games/drawing_toolbar.dart';
 import 'package:tekko/screens/games/drawing_game.dart';
-import 'package:tekko/styles/app_colors.dart';
 
 class DrawingScreen extends StatefulWidget {
   const DrawingScreen({super.key});

@@ -115,17 +115,6 @@ class _AdminMapsScreenState extends State<AdminMapsScreen> {
             .read<MapBloc>()
             .add(MapUpdateRequested(updateMapDto: updatedMap));
       }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            existing == null
-                ? 'Ubicación guardada correctamente'
-                : 'Ubicación actualizada correctamente',
-          ),
-          backgroundColor: AppColors.successGreen,
-        ),
-      );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -162,8 +151,20 @@ class _AdminMapsScreenState extends State<AdminMapsScreen> {
       backgroundColor: AppColors.brandCream,
       body: BlocListener<MapBloc, MapState>(
         listener: (context, state) {
-          if (state is MapCreateSuccess || state is MapUpdateSuccess) {
-            _getMapsData();
+          if (state is MapCreateInfoSuccess) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(state.message),
+                backgroundColor: AppColors.successGreen,
+              ),
+            );
+          } else if (state is MapUpdateInfoSuccess) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(state.message),
+                backgroundColor: AppColors.successGreen,
+              ),
+            );
           }
         },
         child: Column(
