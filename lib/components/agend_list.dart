@@ -1,12 +1,12 @@
-import 'package:animate_do/animate_do.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:tekko/components/calendar/kid_agenda_item_card.dart';
+import 'package:tekko/components/common/tekko_empty_state.dart';
 import 'package:tekko/components/show_dialog_action.dart';
 import 'package:tekko/features/api/data/bloc/activity/activity_bloc.dart';
-import 'package:tekko/features/api/data/models/activity_kid_dto.dart';
-import 'package:tekko/features/core/utils/format_date.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
 import 'package:tekko/styles/app_colors.dart';
 
@@ -20,7 +20,8 @@ class AgendList extends StatefulWidget {
 }
 
 class _AgendListState extends State<AgendList> {
-  List<ActivityKidDto> activities = [];
+  final AudioPlayer _player = AudioPlayer();
+
   @override
   void initState() {
     super.initState();
@@ -38,271 +39,127 @@ class _AgendListState extends State<AgendList> {
     }
   }
 
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
+
   Future<void> _getActivityData(DateTime selectedDate) async {
     try {
       final token = await StorageUtils.getString('token');
-      final dateFilter =
-          DateFormat('yyyy-MM-dd').format(selectedDate).toString();
-
+      if (!mounted || token == null) return;
+      final dateFilter = DateFormat('yyyy-MM-dd').format(selectedDate);
       context
           .read<ActivityBloc>()
-          .add(ActivityLoadKidRequested(dateFilter: dateFilter, token: token!));
-    } catch (e) {
+          .add(ActivityLoadKidRequested(dateFilter: dateFilter, token: token));
+    } catch (_) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: ${e.toString()}')),
+        const SnackBar(content: Text('No se pudieron cargar las actividades')),
       );
     }
   }
 
-  Future<void> _updateActivityStatus(int activityId) async {
+  Future<void> _completeActivity(int activityId) async {
     try {
       final token = await StorageUtils.getString('token');
-
+      if (!mounted || token == null) return;
       context.read<ActivityBloc>().add(
-          ActivityUpdateLoadRequested(activityId: activityId, token: token!));
-      _getActivityData(widget.selectedDate!);
-    } catch (e) {
+            ActivityUpdateLoadRequested(activityId: activityId, token: token),
+          );
+      await _player.stop();
+      await _player.play(AssetSource('sounds/nivel/completed.mp3'));
+      if (widget.selectedDate != null && mounted) {
+        await _getActivityData(widget.selectedDate!);
+      }
+    } catch (_) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: ${e.toString()}')),
+        const SnackBar(content: Text('No se pudo actualizar la actividad')),
       );
     }
-  }
-
-  void _playSound() {
-    final player = AudioPlayer();
-    player.play(AssetSource('sounds/nivel/completed.mp3'));
   }
 
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: Padding(
-        padding: const EdgeInsets.all(8.0),
-        child: Container(
-          decoration: BoxDecoration(
-            color: AppColors.chocolateCream,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(18.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "Eventos",
+      child: BlocListener<ActivityBloc, ActivityState>(
+        listener: (context, state) {
+          if (state is ActivitySuccess && widget.selectedDate != null) {
+            _getActivityData(widget.selectedDate!);
+          }
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(left: 4, top: 4, bottom: 8),
+                child: Text(
+                  'Actividades del día',
                   style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.chocolateNewDark,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
                   ),
                 ),
-                Expanded(child: BlocBuilder<ActivityBloc, ActivityState>(
-                    builder: (context, state) {
-                  if (state is ActivitiesKidLoadSuccess) {
-                    if (state.activities.isEmpty) {
-                      return const Center(
-                        child: Text('No hay actividades para esta fecha'),
+              ),
+              Expanded(
+                child: BlocBuilder<ActivityBloc, ActivityState>(
+                  builder: (context, state) {
+                    if (state is ActivitiesKidLoadSuccess) {
+                      if (state.activities.isEmpty) {
+                        return TekkoEmptyState(
+                          lottieAsset: 'assets/animations/dogChill.json',
+                          title: 'Sin actividades para este día',
+                          message:
+                              'Puedes practicar con juegos o explorar tus pictogramas mientras tanto.',
+                          actionLabel: 'Ir a Juegos y Tareas',
+                          onAction: () => context.push('/activity'),
+                        );
+                      }
+
+                      return ListView.builder(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        itemCount: state.activities.length,
+                        itemBuilder: (context, index) {
+                          final activity = state.activities[index];
+                          return KidAgendaItemCard(
+                            activity: activity,
+                            onComplete: () =>
+                                _completeActivity(activity.activityId),
+                            onViewDetails: () =>
+                                showDialogAction(context, activity),
+                          );
+                        },
                       );
                     }
-                    return ListView.builder(
-                      itemCount: state.activities.length,
-                      itemBuilder: (context, index) {
-                        final activity = state.activities[index];
 
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          child: Bounce(
-                            animate: activity.status != 'COMPLETED',
-                            duration: const Duration(milliseconds: 800),
-                            child: Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: activity.status == 'COMPLETED'
-                                    ? AppColors.chocolateNewDark
-                                        .withOpacity(0.8)
-                                    : AppColors.textColor,
-                                borderRadius: BorderRadius.circular(16),
-                                boxShadow: activity.status != 'COMPLETED'
-                                    ? [
-                                        BoxShadow(
-                                          color: Colors.amber.withOpacity(0.4),
-                                          blurRadius: 10,
-                                          offset: const Offset(0, 4),
-                                        ),
-                                      ]
-                                    : [],
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  // 🔹 Título + XP
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          activity.titleActivity,
-                                          style: TextStyle(
-                                            fontSize: 18,
-                                            fontWeight: FontWeight.bold,
-                                            color: activity.status ==
-                                                    'COMPLETED'
-                                                ? AppColors.cardMaskSoft
-                                                : AppColors.chocolateNewDark,
-                                            decoration:
-                                                activity.status == 'COMPLETED'
-                                                    ? TextDecoration.lineThrough
-                                                    : TextDecoration.none,
-                                          ),
-                                        ),
-                                      ),
-                                      Row(
-                                        children: [
-                                          const Icon(Icons.emoji_events,
-                                              color: Colors.amber, size: 20),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            '+${activity.experienceActivity} EXP',
-                                            style: TextStyle(
-                                              color: Colors.orange[800],
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 12),
+                    if (state is ActivityError) {
+                      return TekkoEmptyState(
+                        icon: Icons.cloud_off_rounded,
+                        title: 'No pudimos cargar tu agenda',
+                        message: 'Intenta actualizar nuevamente.',
+                        actionLabel: 'Reintentar',
+                        onAction: () {
+                          if (widget.selectedDate != null) {
+                            _getActivityData(widget.selectedDate!);
+                          }
+                        },
+                      );
+                    }
 
-                                  // 🔹 Horarios
-                                  Column(
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Icon(
-                                            Icons.play_circle_fill,
-                                            color:
-                                                activity.status == 'COMPLETED'
-                                                    ? AppColors.cardMaskSoft
-                                                    : Colors.green,
-                                            size: 22,
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Text(
-                                            'Inicio: ${formatDatePretty(activity.startActivityTime)}',
-                                            style: TextStyle(
-                                              color:
-                                                  activity.status == 'COMPLETED'
-                                                      ? AppColors.cardMaskSoft
-                                                      : Colors.black87,
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      Row(
-                                        children: [
-                                          Icon(
-                                            Icons.flag_circle,
-                                            color:
-                                                activity.status == 'COMPLETED'
-                                                    ? AppColors.cardMaskSoft
-                                                    : Colors.redAccent,
-                                            size: 22,
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Text(
-                                            'Fin: ${formatDatePretty(activity.expirationActivityTime)}',
-                                            style: TextStyle(
-                                              color:
-                                                  activity.status == 'COMPLETED'
-                                                      ? AppColors.cardMaskSoft
-                                                      : Colors.black87,
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 14),
-
-                                  // 🔹 Botones de acción
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      TextButton.icon(
-                                        style: TextButton.styleFrom(
-                                          backgroundColor:
-                                              activity.status == 'COMPLETED'
-                                                  ? AppColors.cardMaskSoft
-                                                      .withOpacity(0.3)
-                                                  : Colors.redAccent
-                                                      .withOpacity(0.1),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(12),
-                                          ),
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 14, vertical: 8),
-                                        ),
-                                        onPressed:
-                                            activity.status == 'COMPLETED'
-                                                ? null
-                                                : () async {
-                                                    await _updateActivityStatus(
-                                                        activity.activityId);
-                                                    _playSound();
-                                                    await _getActivityData(
-                                                        widget.selectedDate!);
-                                                  },
-                                        icon: Icon(
-                                          Icons.flag,
-                                          color: activity.status == 'COMPLETED'
-                                              ? AppColors.cardMaskSoft
-                                              : Colors.redAccent,
-                                          size: 18,
-                                        ),
-                                        label: Text(
-                                          'Finalizar',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w600,
-                                            fontSize: 14,
-                                            color:
-                                                activity.status == 'COMPLETED'
-                                                    ? AppColors.cardMaskSoft
-                                                    : Colors.redAccent,
-                                          ),
-                                        ),
-                                      ),
-                                      IconButton(
-                                        icon: const Icon(
-                                          Icons.remove_red_eye_outlined,
-                                          color: AppColors.yellowButton,
-                                        ),
-                                        onPressed: () =>
-                                            showDialogAction(context, activity),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        );
-                      },
+                    return const Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.brandChocolate,
+                      ),
                     );
-                  } else if (state is ActivityLoading) {
-                    return const Center(child: CircularProgressIndicator());
-                  } else if (state is ActivityError) {
-                    return Center(child: Text('Error cargando Actividades'));
-                  }
-                  return const Center(child: CircularProgressIndicator());
-                })),
-              ],
-            ),
+                  },
+                ),
+              ),
+            ],
           ),
         ),
       ),

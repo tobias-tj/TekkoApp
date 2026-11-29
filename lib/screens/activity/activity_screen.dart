@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:tekko/components/top_custom_title.dart';
+import 'package:tekko/components/common/tekko_empty_state.dart';
+import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/games/kid_activity_option_card.dart';
 import 'package:tekko/features/api/data/bloc/activity/activity_bloc.dart';
 import 'package:tekko/features/api/data/bloc/task/task_bloc.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
@@ -21,157 +23,100 @@ class _ActivityScreenState extends State<ActivityScreen> {
     _getTaskData();
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    context.read<ActivityBloc>().stream.listen((state) {
-      if (state is ActivitySuccess) {
-        _getTaskData();
-      }
-      if (state is ActivityError) {
-        _getTaskData();
-      }
-    });
-  }
-
   Future<void> _getTaskData() async {
     try {
       final token = await StorageUtils.getString('token');
-      context.read<TaskBloc>().add(TaskGetRequested(token: token!));
-    } catch (e) {
+      if (!mounted || token == null) return;
+      context.read<TaskBloc>().add(TaskGetRequested(token: token));
+    } catch (_) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se ha logrado obtener tareas')),
+        const SnackBar(content: Text('No se ha logrado obtener tareas')),
       );
     }
   }
 
-  final List<Map<String, dynamic>> games = [
-    {
-      "title": "Dibujo Libre",
-      "image": "assets/images/activities/paintIcon.png",
-      "route": "/drawing"
-    },
-    {
-      "title": "Tareas",
-      "image": "assets/images/activities/numberIcon.png",
-      "route": "/tasks"
-    },
-    {
-      "title": "Memorias",
-      "image": "assets/images/activities/readIcon.png",
-      "route": "/memory"
+  void _handleBack() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/home');
     }
-  ];
-
-  late int incompleteTaskCount;
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-        backgroundColor: AppColors.softCream,
-        body: BlocBuilder<TaskBloc, TaskState>(builder: (context, state) {
-          if (state is TaskLoading) {
-            return const Center(child: CircularProgressIndicator());
-          } else if (state is TaskGetSuccess) {
-            final taskData = state.tasks;
-            incompleteTaskCount = taskData.pendingTasks;
-            return Column(
-              children: [
-                TopCustomTitle(title: 'Actividades'),
-                const SizedBox(height: 6),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                    child: ListView.builder(
-                      itemCount: games.length,
-                      itemBuilder: (context, index) {
-                        final game = games[index];
-                        if (game["title"] == "Tareas") {
-                          return GestureDetector(
-                            onTap: () => context.go(game["route"]),
-                            child: Padding(
-                              padding: const EdgeInsets.only(bottom: 10),
-                              child: Card(
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(15)),
-                                elevation: 6,
-                                child: ListTile(
-                                  leading: Stack(
-                                    alignment: Alignment.topRight,
-                                    children: [
-                                      Image.asset(game["image"]!, width: 50),
-                                    ],
-                                  ),
-                                  title: Text(game["title"]!,
-                                      style: const TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.bold,
-                                          color: Colors.black)),
-                                  trailing: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      if (incompleteTaskCount > 0)
-                                        Container(
-                                          margin:
-                                              const EdgeInsets.only(right: 8),
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 8, vertical: 4),
-                                          decoration: BoxDecoration(
-                                            color: Colors.red,
-                                            borderRadius:
-                                                BorderRadius.circular(12),
-                                          ),
-                                          child: Text(
-                                            '$incompleteTaskCount',
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                        ),
-                                      const Icon(Icons.play_arrow,
-                                          color: AppColors.chocolateNewDark),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        }
-                        return GestureDetector(
-                          onTap: () => context.go(game["route"]),
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: Card(
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(15)),
-                              elevation: 4,
-                              child: ListTile(
-                                leading: Image.asset(game["image"]!, width: 50),
-                                title: Text(game["title"]!,
-                                    style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.bold)),
-                                trailing: const Icon(Icons.play_arrow,
-                                    color: AppColors.chocolateNewDark),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ),
-              ],
-            );
-          } else if (state is TaskError) {
-            return Center(
-              child: Text('Error al cargar tareas',
-                  style: TextStyle(color: Colors.red)),
-            );
+      backgroundColor: AppColors.brandCream,
+      body: BlocListener<ActivityBloc, ActivityState>(
+        listener: (context, state) {
+          if (state is ActivitySuccess || state is ActivityError) {
+            _getTaskData();
           }
-          return const SizedBox();
-        }));
+        },
+        child: Column(
+          children: [
+            TekkoHeaderBar(
+              title: 'Actividades y Juegos',
+              subtitle: 'Aprende y diviértete con Tekko',
+              showBack: true,
+              onBack: _handleBack,
+            ),
+            Expanded(
+              child: BlocBuilder<TaskBloc, TaskState>(
+                builder: (context, state) {
+                  if (state is TaskLoading) {
+                    return const Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.brandChocolate,
+                      ),
+                    );
+                  }
+
+                  if (state is TaskError) {
+                    return TekkoEmptyState(
+                      icon: Icons.cloud_off_rounded,
+                      title: 'No pudimos cargar tus tareas',
+                      message: 'Intenta de nuevo o juega mientras tanto.',
+                      actionLabel: 'Reintentar',
+                      onAction: _getTaskData,
+                    );
+                  }
+
+                  final pendingTasks = state is TaskGetSuccess
+                      ? state.tasks.pendingTasks
+                      : 0;
+
+                  return ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+                    children: [
+                      KidActivityOptionCard(
+                        title: 'Tareas Matemáticas',
+                        subtitle: 'Resuelve sumas y retos para ganar XP',
+                        imageAsset: 'assets/images/activities/numberIcon.png',
+                        badgeCount: pendingTasks,
+                        onTap: () => context.push('/tasks'),
+                      ),
+                      KidActivityOptionCard(
+                        title: 'Dibujo Libre',
+                        subtitle: 'Pinta con tus colores favoritos y guarda tu obra',
+                        imageAsset: 'assets/images/activities/paintIcon.png',
+                        onTap: () => context.push('/drawing'),
+                      ),
+                      KidActivityOptionCard(
+                        title: 'Juego de Memoria',
+                        subtitle: 'Encuentra las parejas de emojis iguales',
+                        imageAsset: 'assets/images/activities/readIcon.png',
+                        onTap: () => context.push('/memory'),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

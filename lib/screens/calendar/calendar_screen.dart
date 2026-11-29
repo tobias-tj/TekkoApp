@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:tekko/components/agend_list.dart';
-import 'package:tekko/components/top_custom_calendar.dart';
+import 'package:tekko/components/calendar/kid_week_strip_card.dart';
+import 'package:tekko/components/common/tekko_header_bar.dart';
 import 'package:tekko/styles/app_colors.dart';
 
 class CalendarScreen extends StatefulWidget {
@@ -11,58 +12,37 @@ class CalendarScreen extends StatefulWidget {
 }
 
 class _CalendarScreenState extends State<CalendarScreen> {
-  DateTime? selectedDate;
-
-  void _handleDateChanged(DateTime date) {
-    setState(() {
-      selectedDate = date;
-    });
-  }
+  late DateTime _selectedDate;
 
   @override
   void initState() {
     super.initState();
-    selectedDate = DateTime.now(); // fecha actual por defecto
+    _selectedDate = DateTime.now();
+  }
+
+  void _handleDateChanged(DateTime date) {
+    setState(() {
+      _selectedDate = date;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-
     return Scaffold(
-        backgroundColor: AppColors.softCream,
-        body: Stack(children: [
-          Container(
-            width: size.width,
-            height: size.height,
-            color: AppColors.softCream,
+      backgroundColor: AppColors.brandCream,
+      body: Column(
+        children: [
+          const TekkoHeaderBar(
+            title: 'Mi Agenda',
+            subtitle: 'Actividades para compartir hoy',
           ),
-          Column(
-            children: [
-              TopCustomCalendar(onDateChanged: _handleDateChanged),
-              const SizedBox(height: 2),
-              AgendList(
-                selectedDate: selectedDate,
-              ),
-              // Row(
-              //   mainAxisAlignment: MainAxisAlignment.center,
-              //   children: [
-              //     TextButton(
-              //       onPressed: () {
-              //         context.push('/winner');
-              //       },
-              //       child: const Text("Animación Ganador"),
-              //     ),
-              //     TextButton(
-              //       onPressed: () {
-              //         context.push('/levelUp');
-              //       },
-              //       child: const Text("Subir de Nivel"),
-              //     ),
-              //   ],
-              // )
-            ],
+          KidWeekStripCard(
+            initialDate: _selectedDate,
+            onDateSelected: _handleDateChanged,
           ),
-        ]));
+          AgendList(selectedDate: _selectedDate),
+        ],
+      ),
+    );
   }
 }

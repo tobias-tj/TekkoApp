@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:animate_do/animate_do.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lottie/lottie.dart';
+import 'package:tekko/components/common/tekko_empty_state.dart';
+import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/games/kid_math_task_card.dart';
 import 'package:tekko/features/api/data/bloc/task/task_bloc.dart';
 import 'package:tekko/features/api/data/models/get_task_dto.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
 import 'package:tekko/styles/app_colors.dart';
-import 'package:tekko/utils/get_operation_symbol.dart';
 
 class TasksScreen extends StatefulWidget {
   const TasksScreen({super.key});
@@ -23,172 +23,100 @@ class _TasksScreenState extends State<TasksScreen> {
     _getTaskData();
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    context.read<TaskBloc>().stream.listen((state) {
-      if (state is TaskUpdateSuccess) {
-        _getTaskData();
-      }
-      if (state is TaskError) {
-        _getTaskData();
-      }
-    });
-  }
-
   Future<void> _getTaskData() async {
     try {
       final token = await StorageUtils.getString('token');
-      context.read<TaskBloc>().add(TaskGetRequested(token: token!));
-    } catch (e) {
+      if (!mounted || token == null) return;
+      context.read<TaskBloc>().add(TaskGetRequested(token: token));
+    } catch (_) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se ha logrado obtener tareas')),
+        const SnackBar(content: Text('No se ha logrado obtener tareas')),
       );
+    }
+  }
+
+  void _handleBack() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/activity');
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.softCream,
-      appBar: AppBar(
-        title: const Text(
-          'Tareas por Completar',
-          style: TextStyle(
-              color: AppColors.textColor, fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: AppColors.softCreamDark,
-      ),
-      body: BlocBuilder<TaskBloc, TaskState>(builder: (context, state) {
-        if (state is TaskLoading) {
-          return const Center(child: CircularProgressIndicator());
-        } else if (state is TaskGetSuccess) {
-          final taskData = state.tasks;
-
-          List<dynamic> tasks = taskData.taskList
-              .where((task) => task.iscompleted == false)
-              .toList();
-
-          return SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                children: [
-                  const SizedBox(height: 30),
-                  if (tasks.isEmpty)
-                    Center(
-                      child: BounceInUp(
-                        child: Card(
-                          child: Padding(
-                            padding: const EdgeInsets.all(12.0),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Lottie.asset(
-                                  "assets/animations/dogChill.json",
-                                  repeat: true,
-                                  width: 180,
-                                  height: 180,
-                                ),
-                                const SizedBox(height: 30),
-                                Text(
-                                  '¡Ya completaste todas tus tareas!',
-                                  style: TextStyle(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.chocolateNewDark,
-                                  ),
-                                  textAlign: TextAlign.center,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    ListView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: tasks.length,
-                      itemBuilder: (context, index) {
-                        final task = tasks[index] as Tasks;
-                        return ElasticIn(
-                          duration: Duration(milliseconds: 500 + index * 100),
-                          child: GestureDetector(
-                            onTap: () {
-                              context.pushNamed('answerTask', extra: task);
-                            },
-                            child: Container(
-                              margin: const EdgeInsets.only(bottom: 20),
-                              child: _buildTaskCard(task),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                ],
-              ),
-            ),
-          );
-        } else if (state is TaskError) {
-          return Center(
-            child: Text('Error al cargar tareas',
-                style: TextStyle(color: Colors.red)),
-          );
-        }
-        return const SizedBox();
-      }),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          context.pushReplacement('/home');
+      backgroundColor: AppColors.brandCream,
+      body: BlocListener<TaskBloc, TaskState>(
+        listener: (context, state) {
+          if (state is TaskUpdateSuccess) {
+            _getTaskData();
+          }
         },
-        backgroundColor: Colors.orange,
-        child: const Icon(
-          Icons.home,
-          color: AppColors.textColor,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTaskCard(Tasks task) {
-    final operation = getOperationSymbol(task.operation);
-
-    return Card(
-      elevation: 6,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
-      color: Colors.white,
-      child: Padding(
-        padding: const EdgeInsets.all(20),
         child: Column(
           children: [
-            Text(
-              '🧠 Tarea #${task.taskid}',
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: Colors.deepPurple,
+            TekkoHeaderBar(
+              title: 'Tareas por Completar',
+              subtitle: 'Resuelve y suma experiencia',
+              showBack: true,
+              onBack: _handleBack,
+            ),
+            Expanded(
+              child: BlocBuilder<TaskBloc, TaskState>(
+                builder: (context, state) {
+                  if (state is TaskLoading) {
+                    return const Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.brandChocolate,
+                      ),
+                    );
+                  }
+
+                  if (state is TaskError) {
+                    return TekkoEmptyState(
+                      icon: Icons.cloud_off_rounded,
+                      title: 'Error al cargar tareas',
+                      message: 'Verifica tu conexión e intenta otra vez.',
+                      actionLabel: 'Reintentar',
+                      onAction: _getTaskData,
+                    );
+                  }
+
+                  if (state is TaskGetSuccess) {
+                    final tasks = state.tasks.taskList
+                        .where((task) => task.iscompleted == false)
+                        .toList();
+
+                    if (tasks.isEmpty) {
+                      return TekkoEmptyState(
+                        lottieAsset: 'assets/animations/dogChill.json',
+                        title: '¡Completaste todas tus tareas!',
+                        message:
+                            'Buen trabajo. Puedes volver a elegir otro juego o explorar cuentos.',
+                        actionLabel: 'Volver a Actividades',
+                        onAction: _handleBack,
+                      );
+                    }
+
+                    return ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+                      itemCount: tasks.length,
+                      itemBuilder: (context, index) {
+                        final task = tasks[index];
+                        return KidMathTaskCard(
+                          task: task,
+                          onTap: () =>
+                              context.pushNamed('answerTask', extra: task),
+                        );
+                      },
+                    );
+                  }
+
+                  return const SizedBox.shrink();
+                },
               ),
             ),
-            const SizedBox(height: 10),
-            Text(
-              '${task.number1} $operation ${task.number2}',
-              style: const TextStyle(
-                fontSize: 32,
-                fontWeight: FontWeight.bold,
-                color: Colors.orange,
-              ),
-            ),
-            const SizedBox(height: 10),
-            const Text(
-              '¡Toca para resolver!',
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.black54,
-                fontStyle: FontStyle.italic,
-              ),
-            )
           ],
         ),
       ),

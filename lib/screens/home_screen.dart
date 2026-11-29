@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:animate_do/animate_do.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:tekko/components/list_card_item_home.dart';
-import 'package:tekko/components/top_custom_background.dart';
+import 'package:tekko/components/common/tekko_confirm_dialog.dart';
+import 'package:tekko/components/home/kid_category_card.dart';
+import 'package:tekko/components/home/kid_home_header.dart';
+import 'package:tekko/components/home/kid_quick_actions_banner.dart';
 import 'package:tekko/data/list_item_home.dart';
 import 'package:tekko/features/api/data/bloc/activity/activity_bloc.dart';
 import 'package:tekko/features/api/data/bloc/experience/experience_bloc.dart';
@@ -21,8 +22,11 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  final List<Item> items = ItemData.getAll();
-  DateTime selectedDate = DateTime.now();
+  final List<Item> _items = ItemData.getAll();
+  final DateTime _selectedDate = DateTime.now();
+  int _pendingTasks = 0;
+  int _pendingActivities = 0;
+  int _lastCheckedLevel = 0;
 
   @override
   void initState() {
@@ -32,66 +36,89 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _loadInitialData() async {
     await _getTaskData();
-    await _getActivityData(selectedDate);
+    await _getActivityData(_selectedDate);
   }
 
   Future<void> _getTaskData() async {
     try {
       final token = await StorageUtils.getString('token');
-      if (token == null) throw Exception('Token no encontrado');
-
+      if (!mounted || token == null) return;
       context.read<TaskBloc>().add(TaskGetFromHomeRequested(token: token));
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No se ha logrado obtener tareas')),
-        );
-      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se ha logrado obtener tareas')),
+      );
     }
   }
 
   Future<void> _getActivityData(DateTime date) async {
     try {
       final token = await StorageUtils.getString('token');
-      if (token == null) throw Exception('Token no encontrado');
-
+      if (!mounted || token == null) return;
       final dateFilter = DateFormat('yyyy-MM-dd').format(date);
       context
           .read<ActivityBloc>()
           .add(ActivityLoadKidRequested(dateFilter: dateFilter, token: token));
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al cargar actividades: $e')),
-        );
-      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudieron cargar las actividades')),
+      );
     }
   }
 
   Future<void> _checkForLevelUp(int currentLevel) async {
+    if (_lastCheckedLevel == currentLevel) return;
+    _lastCheckedLevel = currentLevel;
+
     final savedLevelStr = await StorageUtils.getString('levelCurrent');
     final savedLevel = int.tryParse(savedLevelStr ?? '0') ?? 0;
 
+    if (!mounted) return;
     if (currentLevel > savedLevel && currentLevel >= 2) {
-      // 🎉 Mostrar felicitación
       context.pushNamed('levelUp', extra: currentLevel);
     }
 
-    // 🔄 Actualizar nivel guardado
     await StorageUtils.setString('levelCurrent', currentLevel.toString());
+  }
+
+  Future<void> _handleLockedCategoryTap(Item item) async {
+    final cleanTitle =
+        item.title.replaceAll('\n', ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    final goActivities = await showTekkoConfirmDialog(
+      context: context,
+      title: 'Se desbloquea en Nivel ${item.level}',
+      message:
+          'Completa actividades del día o tareas junto a tu familia para ganar experiencia y abrir «$cleanTitle».',
+      confirmLabel: 'Ir a Actividades',
+      cancelLabel: 'Seguir aquí',
+      icon: Icons.lock_open_rounded,
+    );
+
+    if (goActivities && mounted) {
+      context.push('/activity');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final crossAxisCount = screenWidth >= 600 ? 3 : 2;
+    final totalPending = _pendingTasks + _pendingActivities;
+
     return Scaffold(
-      backgroundColor: AppColors.softCream,
+      backgroundColor: AppColors.brandCream,
       body: MultiBlocListener(
         listeners: [
           BlocListener<TaskBloc, TaskState>(
             listener: (context, state) {
               if (state is TaskGetHomeSuccess) {
-                final taskData = state.tasks;
-                if (taskData.pendingTasks > 0) {
+                final pending = state.tasks.pendingTasks;
+                setState(() {
+                  _pendingTasks = pending;
+                });
+                if (pending > 0) {
                   FirebaseMessageService.showLocalNotification(
                     title: 'Hora de jugar y aprender! 🎉',
                     body:
@@ -104,14 +131,14 @@ class _HomePageState extends State<HomePage> {
           ),
           BlocListener<ActivityBloc, ActivityState>(
             listener: (context, state) {
-              if (state is ActivitiesKidLoadSuccess &&
-                  state.activities.isNotEmpty) {
-                // Filtrar las actividades pendientes
+              if (state is ActivitiesKidLoadSuccess) {
                 final pendingActivities = state.activities
                     .where((activity) => activity.status == 'PENDING')
                     .toList();
+                setState(() {
+                  _pendingActivities = pendingActivities.length;
+                });
 
-                // Solo notificar si hay alguna pendiente
                 if (pendingActivities.isNotEmpty) {
                   FirebaseMessageService.showLocalNotification(
                     title:
@@ -123,72 +150,98 @@ class _HomePageState extends State<HomePage> {
               }
             },
           ),
+          BlocListener<ExperienceBloc, ExperienceState>(
+            listener: (context, state) {
+              if (state is ExperienceLoaded) {
+                _checkForLevelUp(state.experience.level);
+              }
+            },
+          ),
         ],
         child: Column(
           children: [
-            FadeInDown(
-              duration: const Duration(milliseconds: 500),
-              child: const TopCustomBackground(),
-            ),
-            const SizedBox(height: 8),
+            const KidHomeHeader(),
             Expanded(
               child: BlocBuilder<ExperienceBloc, ExperienceState>(
                 builder: (context, state) {
-                  if (state is ExperienceLoaded) {
-                    final levelCurrent = state.experience.level;
-                    _checkForLevelUp(levelCurrent);
+                  final levelCurrent = state is ExperienceLoaded
+                      ? state.experience.level
+                      : 1;
 
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                      child: GridView.builder(
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 3,
-                          childAspectRatio: 0.7,
-                          mainAxisSpacing: 10,
-                          crossAxisSpacing: 10,
+                  return CustomScrollView(
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: KidQuickActionsBanner(
+                          pendingCount: totalPending,
+                          onCommunicateTap: () =>
+                              context.push('/word-screen/1/Frases'),
+                          onTodayActivityTap: () => context.push('/activity'),
                         ),
-                        itemCount: items.length,
-                        itemBuilder: (context, index) {
-                          final item = items[index];
-                          final isLocked = levelCurrent < item.level;
-
-                          return FadeInUp(
-                            duration: Duration(milliseconds: 500 + index * 100),
-                            child: Stack(
-                              children: [
-                                Opacity(
-                                  opacity: isLocked ? 0.5 : 1.0,
-                                  child: IgnorePointer(
-                                    ignoring: isLocked,
-                                    child: ListCardItemHome(
-                                      id: item.id,
-                                      imagePath: item.imagePath,
-                                      title: item.title,
-                                    ),
-                                  ),
-                                ),
-                                if (isLocked)
-                                  const Positioned.fill(
-                                    child: Align(
-                                      alignment: Alignment.center,
-                                      child: Icon(
-                                        Icons.lock,
-                                        size: 40,
-                                        color: Colors.black54,
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          );
-                        },
                       ),
-                    );
-                  }
+                      const SliverToBoxAdapter(
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(18, 4, 18, 10),
+                          child: Text(
+                            'Pictogramas para comunicar',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (state is ExperienceLoading)
+                        const SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              color: AppColors.brandChocolate,
+                            ),
+                          ),
+                        )
+                      else
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                          sliver: SliverGrid(
+                            gridDelegate:
+                                SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: crossAxisCount,
+                              childAspectRatio: 1.18,
+                              mainAxisSpacing: 12,
+                              crossAxisSpacing: 12,
+                            ),
+                            delegate: SliverChildBuilderDelegate(
+                              (context, index) {
+                                final item = _items[index];
+                                final isLocked = levelCurrent < item.level;
+                                final cleanTitle = item.title
+                                    .replaceAll('\n', ' ')
+                                    .replaceAll(RegExp(r'\s+'), ' ')
+                                    .trim();
 
-                  return const Center(
-                    child: CircularProgressIndicator(),
+                                return KidCategoryCard(
+                                  id: item.id,
+                                  imagePath: item.imagePath,
+                                  title: item.title,
+                                  requiredLevel: item.level,
+                                  isLocked: isLocked,
+                                  onTap: () {
+                                    if (isLocked) {
+                                      _handleLockedCategoryTap(item);
+                                    } else {
+                                      context.push(
+                                        '/word-screen/${item.id}/${Uri.encodeComponent(cleanTitle)}',
+                                      );
+                                    }
+                                  },
+                                );
+                              },
+                              childCount: _items.length,
+                            ),
+                          ),
+                        ),
+                    ],
                   );
                 },
               ),
