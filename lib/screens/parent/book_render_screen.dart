@@ -1,10 +1,12 @@
-import 'package:animate_do/animate_do.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_pdfview/flutter_pdfview.dart';
+import 'package:go_router/go_router.dart';
+import 'package:tekko/components/common/tekko_empty_state.dart';
 import 'package:tekko/features/api/data/bloc/book/book_bloc.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
+import 'package:tekko/styles/app_colors.dart';
 
 class BookRenderScreen extends StatefulWidget {
   final int idBook;
@@ -18,65 +20,114 @@ class _BookRenderScreenState extends State<BookRenderScreen> {
   @override
   void initState() {
     super.initState();
-
-    // 🔒 Forzar modo horizontal al entrar
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
-
     _getBookPdf();
   }
 
   @override
   void dispose() {
-    // 🔄 Restaurar orientación normal al salir
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.portraitUp,
       DeviceOrientation.portraitDown,
     ]);
-
     super.dispose();
   }
 
   Future<void> _getBookPdf() async {
     try {
       final token = await StorageUtils.getString('token');
+      if (!mounted || token == null) return;
       context.read<BookBloc>().add(
-            BookPdfRequested(token: token!, bookId: widget.idBook),
+            BookPdfRequested(token: token, bookId: widget.idBook),
           );
     } catch (_) {}
   }
 
+  void _handleClose() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      Navigator.of(context).maybePop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<BookBloc, BookState>(
-      builder: (context, state) {
-        if (state is BookLoading) {
-          return const Center(child: CircularProgressIndicator());
-        }
+    return Scaffold(
+      backgroundColor: AppColors.brandCream,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: BlocBuilder<BookBloc, BookState>(
+              builder: (context, state) {
+                if (state is BookGetPdfSuccess) {
+                  return PDFView(
+                    filePath: state.file.path,
+                    enableSwipe: true,
+                    swipeHorizontal: true,
+                    autoSpacing: true,
+                    pageSnap: true,
+                  );
+                }
 
-        if (state is BookGetPdfSuccess) {
-          final file = state.file;
+                if (state is BookError) {
+                  return TekkoEmptyState(
+                    icon: Icons.menu_book_rounded,
+                    title: 'No se pudo abrir el libro',
+                    message: state.message,
+                    actionLabel: 'Reintentar',
+                    onAction: _getBookPdf,
+                  );
+                }
 
-          return ElasticIn(
-            duration: const Duration(milliseconds: 500),
-            child: PDFView(
-              filePath: file.path,
-              enableSwipe: true,
-              swipeHorizontal: true,
-              autoSpacing: true,
-              pageSnap: true,
+                return const Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircularProgressIndicator(
+                        color: AppColors.brandChocolate,
+                      ),
+                      SizedBox(height: 12),
+                      Text(
+                        'Abriendo cuento...',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
-          );
-        }
-
-        if (state is BookError) {
-          return Center(child: Text(state.message));
-        }
-
-        return const Center(child: Text("Cargando libro..."));
-      },
+          ),
+          Positioned(
+            top: 8,
+            left: 12,
+            child: SafeArea(
+              child: ElevatedButton.icon(
+                onPressed: _handleClose,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor:
+                      AppColors.brandChocolate.withValues(alpha: 0.9),
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(0, 42),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                ),
+                icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                label: const Text('Volver'),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

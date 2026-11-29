@@ -18,7 +18,7 @@ class LevelInfoButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: AppColors.chocolateDark.withOpacity(0.95),
+          color: AppColors.chocolateDark.withValues(alpha: 0.95),
           borderRadius: BorderRadius.circular(30),
         ),
         child: Row(
