@@ -1,70 +1,51 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:curved_navigation_bar/curved_navigation_bar.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:tekko/styles/app_colors.dart';
+import 'package:tekko/components/common/tekko_bottom_nav_bar.dart';
 
 class NavigationWrapper extends StatelessWidget {
   const NavigationWrapper({super.key});
 
+  static const List<TekkoNavDestination> _destinations = [
+    TekkoNavDestination(
+      route: '/home',
+      label: 'Inicio',
+      icon: HugeIcons.strokeRoundedHome01,
+    ),
+    TekkoNavDestination(
+      route: '/calendar',
+      label: 'Agenda',
+      icon: HugeIcons.strokeRoundedCalendarFavorite02,
+    ),
+    TekkoNavDestination(
+      route: '/mapsInformation',
+      label: 'Mapas',
+      icon: HugeIcons.strokeRoundedMapsGlobal01,
+    ),
+    TekkoNavDestination(
+      route: '/kidBooks',
+      label: 'Cuentos',
+      icon: HugeIcons.strokeRoundedBookOpen02,
+    ),
+    TekkoNavDestination(
+      route: '/favorites',
+      label: 'Favoritos',
+      icon: HugeIcons.strokeRoundedFavourite,
+    ),
+    TekkoNavDestination(
+      route: '/settings',
+      label: 'Ajustes',
+      icon: HugeIcons.strokeRoundedSettings01,
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    final currentRouteName = GoRouterState.of(context).uri.path;
-
-    final Map<String, int> routesIndex = {
-      '/home': 0,
-      '/calendar': 1,
-      '/mapsInformation': 2,
-      '/kidBooks': 3,
-      '/favorites': 4,
-      '/settings': 5,
-    };
-
-    final currentIndex = routesIndex[currentRouteName] ?? 0;
-
-    return Container(
-      color: AppColors.softCreamDark,
-      child: SafeArea(
-        top: false,
-        bottom: true,
-        child: CurvedNavigationBar(
-          backgroundColor: AppColors.softCream,
-          color: AppColors.softCreamDark,
-          buttonBackgroundColor: Colors.white,
-          animationDuration: const Duration(milliseconds: 300),
-          index: currentIndex,
-          items: const [
-            HugeIcon(
-                icon: HugeIcons.strokeRoundedHome01,
-                color: AppColors.chocolateNewDark,
-                size: 27.0),
-            HugeIcon(
-                icon: HugeIcons.strokeRoundedCalendarFavorite02,
-                color: AppColors.chocolateNewDark,
-                size: 27.0),
-            HugeIcon(
-                icon: HugeIcons.strokeRoundedMapsGlobal01,
-                color: AppColors.chocolateNewDark,
-                size: 27.0),
-            HugeIcon(
-                icon: HugeIcons.strokeRoundedBookOpen02,
-                color: AppColors.chocolateNewDark,
-                size: 27.0),
-            HugeIcon(
-                icon: HugeIcons.strokeRoundedFavourite,
-                color: AppColors.chocolateNewDark,
-                size: 27.0),
-            HugeIcon(
-                icon: HugeIcons.strokeRoundedSettings01,
-                color: AppColors.chocolateNewDark,
-                size: 27.0),
-          ],
-          onTap: (index) {
-            final routes = routesIndex.keys.toList();
-            context.go(routes[index]);
-          },
-        ),
-      ),
+    final currentPath = GoRouterState.of(context).uri.path;
+    return TekkoBottomNavBar(
+      destinations: _destinations,
+      currentPath: currentPath,
+      onRouteSelected: (route) => context.go(route),
     );
   }
 }
