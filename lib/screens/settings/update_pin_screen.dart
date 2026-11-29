@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:animate_do/animate_do.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:tekko/components/admin/forms/tekko_form_section_card.dart';
+import 'package:tekko/components/common/tekko_header_bar.dart';
 import 'package:tekko/features/api/data/bloc/setting/setting_bloc.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
 import 'package:tekko/styles/app_colors.dart';
@@ -34,325 +36,202 @@ class _UpdatePinScreenState extends State<UpdatePinScreen> {
   Future<void> _updatePin() async {
     if (_isLoading) return;
 
-    // Validaciones básicas
-    if (_currentPinController.text.isEmpty) {
+    final currentPin = _currentPinController.text.trim();
+    final newPin = _newPinController.text.trim();
+    final confirmPin = _confirmPinController.text.trim();
+
+    if (currentPin.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Por favor ingrese su PIN actual'),
-          backgroundColor: Colors.red,
+          content: Text('Ingresa tu PIN actual'),
+          backgroundColor: AppColors.warningAmber,
         ),
       );
       return;
     }
 
-    if (_newPinController.text.isEmpty || _newPinController.text.length < 4) {
+    if (newPin.length < 4 || newPin.length > 8) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('El nuevo PIN debe tener al menos 4 caracteres'),
-          backgroundColor: Colors.red,
+          content: Text('El nuevo PIN debe tener entre 4 y 8 caracteres'),
+          backgroundColor: AppColors.warningAmber,
         ),
       );
       return;
     }
 
-    if (_newPinController.text.length > 8) {
+    if (newPin != confirmPin) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('El PIN no puede exceder los 8 caracteres'),
-          backgroundColor: Colors.red,
+          content: Text('La confirmación no coincide con el nuevo PIN'),
+          backgroundColor: AppColors.dangerRed,
         ),
       );
       return;
     }
-
-    if (_newPinController.text != _confirmPinController.text) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Los PINs nuevos no coinciden'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
-
-    final token = await StorageUtils.getString('token');
 
     setState(() => _isLoading = true);
+    final token = await StorageUtils.getString('token');
+    if (!mounted || token == null) {
+      if (mounted) setState(() => _isLoading = false);
+      return;
+    }
 
-    context.read<SettingBloc>().add(SettingUpdatePinTokenRequested(
-          token: token!,
-          pinToken: _confirmPinController.text,
-          oldToken: _currentPinController.text,
-        ));
+    context.read<SettingBloc>().add(
+          SettingUpdatePinTokenRequested(
+            token: token,
+            pinToken: confirmPin,
+            oldToken: currentPin,
+          ),
+        );
+  }
+
+  void _handleBack() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.goNamed('adminSettings');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return BlocListener<SettingBloc, SettingState>(
-        listener: (context, state) {
-          if (state is SettingUpdatePinTokenSuccess) {
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                content: Text(state.message), backgroundColor: Colors.green));
-            Navigator.pop(context);
-          } else if (state is SettingError) {
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                content: Text(state.message), backgroundColor: Colors.red));
-            setState(() => _isLoading = false);
-          }
-        },
-        child: Scaffold(
-          backgroundColor: AppColors.softCream,
-          appBar: AppBar(
-            backgroundColor: AppColors.softCream,
-            elevation: 0,
-            title: FadeInRight(
-              child: const Text(
-                'Cambiar PIN',
-                style: TextStyle(
-                  color: AppColors.chocolateNewDark,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 22,
-                ),
-              ),
+      listener: (context, state) {
+        if (state is SettingUpdatePinTokenSuccess) {
+          setState(() => _isLoading = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(state.message),
+              backgroundColor: AppColors.successGreen,
             ),
-            leading: IconButton(
-              icon: FadeInLeft(
-                child: const Icon(Icons.arrow_back,
-                    color: AppColors.chocolateNewDark, size: 28),
-              ),
-              onPressed: () => Navigator.pop(context),
+          );
+          _handleBack();
+        } else if (state is SettingError) {
+          setState(() => _isLoading = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(state.message),
+              backgroundColor: AppColors.dangerRed,
             ),
-          ),
-          body: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                const SizedBox(height: 20),
-
-                // Card para PIN actual
-                FadeInUp(
-                  child: Card(
-                    elevation: 3,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    color: Colors.white,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                HugeIcons.strokeRoundedBlocked,
-                                size: 28,
-                                color: AppColors.chocolateNewDark,
-                              ),
-                              const SizedBox(width: 12),
-                              const Text(
-                                'PIN Actual',
-                                style: TextStyle(
-                                  color: AppColors.chocolateNewDark,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          TextField(
-                            controller: _currentPinController,
-                            obscureText: !_showCurrentPin,
-                            keyboardType: TextInputType.text,
-                            maxLength: 8,
-                            decoration: InputDecoration(
-                              hintText: 'Ingrese su PIN actual',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              suffixIcon: IconButton(
-                                icon: Icon(
-                                  _showCurrentPin
-                                      ? Icons.visibility_off
-                                      : Icons.visibility,
-                                  color: AppColors.chocolateNewDark,
-                                ),
-                                onPressed: () {
-                                  setState(() {
-                                    _showCurrentPin = !_showCurrentPin;
-                                  });
-                                },
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-
-                // Card para Nuevo PIN
-                FadeInUp(
-                  delay: const Duration(milliseconds: 100),
-                  child: Card(
-                    elevation: 3,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    color: Colors.white,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                HugeIcons.strokeRoundedCircleLockCheck01,
-                                size: 28,
-                                color: AppColors.chocolateNewDark,
-                              ),
-                              const SizedBox(width: 12),
-                              const Text(
-                                'Nuevo PIN',
-                                style: TextStyle(
-                                  color: AppColors.chocolateNewDark,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          TextField(
-                            controller: _newPinController,
-                            obscureText: !_showNewPin,
-                            keyboardType: TextInputType.text,
-                            maxLength: 8,
-                            decoration: InputDecoration(
-                              hintText: 'Ingrese nuevo PIN (4-8 dígitos)',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              suffixIcon: IconButton(
-                                icon: Icon(
-                                  _showNewPin
-                                      ? Icons.visibility_off
-                                      : Icons.visibility,
-                                  color: AppColors.chocolateNewDark,
-                                ),
-                                onPressed: () {
-                                  setState(() {
-                                    _showNewPin = !_showNewPin;
-                                  });
-                                },
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-
-                // Card para Confirmar nuevo PIN
-                FadeInUp(
-                  delay: const Duration(milliseconds: 200),
-                  child: Card(
-                    elevation: 3,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    color: Colors.white,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                HugeIcons.strokeRoundedCircleLockCheck01,
-                                size: 28,
-                                color: AppColors.chocolateNewDark,
-                              ),
-                              const SizedBox(width: 12),
-                              const Text(
-                                'Confirmar Nuevo PIN',
-                                style: TextStyle(
-                                  color: AppColors.chocolateNewDark,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          TextField(
-                            controller: _confirmPinController,
-                            obscureText: !_showConfirmPin,
-                            keyboardType: TextInputType.text,
-                            maxLength: 8,
-                            decoration: InputDecoration(
-                              hintText: 'Confirme su nuevo PIN',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              suffixIcon: IconButton(
-                                icon: Icon(
-                                  _showConfirmPin
-                                      ? Icons.visibility_off
-                                      : Icons.visibility,
-                                  color: AppColors.chocolateNewDark,
-                                ),
-                                onPressed: () {
-                                  setState(() {
-                                    _showConfirmPin = !_showConfirmPin;
-                                  });
-                                },
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 30),
-
-                // Botón para actualizar
-                FadeInUp(
-                  delay: const Duration(milliseconds: 300),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: _updatePin,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.chocolateNewDark,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+          );
+        }
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.brandCream,
+        body: Column(
+          children: [
+            TekkoHeaderBar(
+              title: 'Cambiar PIN',
+              subtitle: 'Protege el acceso al Modo Adulto',
+              showBack: true,
+              onBack: _handleBack,
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                child: Column(
+                  children: [
+                    TekkoFormSectionCard(
+                      icon: HugeIcons.strokeRoundedBlocked,
+                      title: 'PIN actual',
+                      child: _PinField(
+                        controller: _currentPinController,
+                        hint: 'Ingresa tu PIN actual',
+                        visible: _showCurrentPin,
+                        onToggleVisible: () => setState(
+                          () => _showCurrentPin = !_showCurrentPin,
                         ),
                       ),
-                      child: _isLoading
-                          ? const CircularProgressIndicator(color: Colors.white)
-                          : const Text(
-                              'Actualizar PIN',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
                     ),
-                  ),
+                    TekkoFormSectionCard(
+                      icon: HugeIcons.strokeRoundedCircleLockCheck01,
+                      title: 'Nuevo PIN',
+                      helperText: 'Entre 4 y 8 caracteres',
+                      child: _PinField(
+                        controller: _newPinController,
+                        hint: 'Escribe el nuevo PIN',
+                        visible: _showNewPin,
+                        onToggleVisible: () => setState(
+                          () => _showNewPin = !_showNewPin,
+                        ),
+                      ),
+                    ),
+                    TekkoFormSectionCard(
+                      icon: HugeIcons.strokeRoundedCircleLockCheck01,
+                      title: 'Confirmar nuevo PIN',
+                      child: _PinField(
+                        controller: _confirmPinController,
+                        hint: 'Repite el nuevo PIN',
+                        visible: _showConfirmPin,
+                        onToggleVisible: () => setState(
+                          () => _showConfirmPin = !_showConfirmPin,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SafeArea(
+                      top: false,
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed: _isLoading ? null : _updatePin,
+                          icon: _isLoading
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.save_rounded),
+                          label: Text(
+                            _isLoading ? 'Actualizando...' : 'Actualizar PIN',
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PinField extends StatelessWidget {
+  final TextEditingController controller;
+  final String hint;
+  final bool visible;
+  final VoidCallback onToggleVisible;
+
+  const _PinField({
+    required this.controller,
+    required this.hint,
+    required this.visible,
+    required this.onToggleVisible,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      obscureText: !visible,
+      maxLength: 8,
+      decoration: InputDecoration(
+        hintText: hint,
+        counterText: '',
+        suffixIcon: IconButton(
+          icon: Icon(
+            visible ? Icons.visibility_off_outlined : Icons.visibility_outlined,
           ),
-        ));
+          onPressed: onToggleVisible,
+        ),
+      ),
+    );
   }
 }

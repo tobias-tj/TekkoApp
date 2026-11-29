@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
-import 'package:animate_do/animate_do.dart';
-import 'package:lottie/lottie.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:lottie/lottie.dart';
+import 'package:tekko/components/common/tekko_header_bar.dart';
 import 'package:tekko/components/donation/build_info_item.dart';
 import 'package:tekko/features/api/data/bloc/setting/setting_bloc.dart';
 import 'package:tekko/styles/app_colors.dart';
@@ -19,17 +19,15 @@ class AdminHelpScreen extends StatefulWidget {
 class _AdminHelpScreenState extends State<AdminHelpScreen> {
   InterstitialAd? _interstitialAd;
   BannerAd? _bannerAd;
-
-  String? userName;
+  bool _isBannerLoaded = false;
+  String? _userName;
 
   @override
   void initState() {
     super.initState();
-
-    // Obtener nombre de usuario desde el SettingBloc
     final settingState = context.read<SettingBloc>().state;
     if (settingState is SettingProfileSuccess) {
-      userName = settingState.detailsProfileDto.parentName;
+      _userName = settingState.detailsProfileDto.parentName;
     }
 
     _loadBannerAd();
@@ -42,10 +40,13 @@ class _AdminHelpScreenState extends State<AdminHelpScreen> {
       size: AdSize.banner,
       request: const AdRequest(),
       listener: BannerAdListener(
-        onAdLoaded: (_) => setState(() {}),
-        onAdFailedToLoad: (ad, error) {
+        onAdLoaded: (_) {
+          if (mounted) {
+            setState(() => _isBannerLoaded = true);
+          }
+        },
+        onAdFailedToLoad: (ad, _) {
           ad.dispose();
-          debugPrint('Failed to load banner ad: $error');
         },
       ),
     )..load();
@@ -59,52 +60,31 @@ class _AdminHelpScreenState extends State<AdminHelpScreen> {
         onAdLoaded: (ad) {
           _interstitialAd = ad;
           _interstitialAd?.setImmersiveMode(true);
-
           _interstitialAd?.fullScreenContentCallback =
               FullScreenContentCallback(
             onAdDismissedFullScreenContent: (ad) {
               ad.dispose();
-
-              // 🎉 Mostrar SnackBar de agradecimiento
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Row(
-                    children: [
-                      const Icon(Icons.emoji_events, color: Colors.yellow),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          userName != null
-                              ? "¡Gracias $userName! 🌟 Tekko sigue gratuita gracias a ti."
-                              : "¡Gracias! 🌟 Tekko sigue gratuita gracias a tu apoyo.",
-                          style: const TextStyle(
-                              fontSize: 14, color: AppColors.chocolateNewDark),
-                        ),
-                      ),
-                    ],
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      _userName != null
+                          ? '¡Gracias $_userName! Tekko sigue gratuita gracias a ti.'
+                          : '¡Gracias! Tekko sigue gratuita gracias a tu apoyo.',
+                    ),
+                    backgroundColor: AppColors.successGreen,
                   ),
-                  backgroundColor: AppColors.textColor,
-                  behavior: SnackBarBehavior.floating,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  duration: const Duration(seconds: 3),
-                  margin:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                ),
-              );
-
-              _loadInterstitialAd(); // recargar para siguiente uso
+                );
+              }
+              _loadInterstitialAd();
             },
-            onAdFailedToShowFullScreenContent: (ad, error) {
+            onAdFailedToShowFullScreenContent: (ad, _) {
               ad.dispose();
               _loadInterstitialAd();
             },
           );
         },
-        onAdFailedToLoad: (error) {
-          debugPrint('Failed to load interstitial ad: $error');
-        },
+        onAdFailedToLoad: (_) {},
       ),
     );
   }
@@ -114,7 +94,12 @@ class _AdminHelpScreenState extends State<AdminHelpScreen> {
       _interstitialAd!.show();
       _interstitialAd = null;
     } else {
-      debugPrint("Interstitial ad not ready yet");
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Preparando anuncio, intenta en unos segundos...'),
+        ),
+      );
+      _loadInterstitialAd();
     }
   }
 
@@ -127,125 +112,91 @@ class _AdminHelpScreenState extends State<AdminHelpScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-
     return Scaffold(
-      backgroundColor: AppColors.softCream,
-      body: Stack(
-        alignment: Alignment.center,
+      backgroundColor: AppColors.brandCream,
+      body: Column(
         children: [
-          Positioned(
-            top: 0,
-            child: FadeInDown(
-              duration: const Duration(milliseconds: 800),
-              child: Image.asset(
-                'assets/images/topTitleAccount.png',
-                width: size.width,
-                fit: BoxFit.cover,
-              ),
-            ),
+          const TekkoHeaderBar(
+            title: 'Apoya a Tekko',
+            subtitle: 'Mantengamos la app gratuita para cada familia',
           ),
-          SingleChildScrollView(
-            child: Column(
-              children: [
-                const SizedBox(height: 80),
-                FadeIn(
-                  duration: const Duration(milliseconds: 1000),
-                  child: SizedBox(
-                    height: 200,
-                    child: Lottie.asset(
-                      "assets/animations/dogHome1.json",
-                      repeat: true,
-                    ),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              child: Column(
+                children: [
+                  Lottie.asset(
+                    'assets/animations/dogHome1.json',
+                    repeat: true,
+                    height: 130,
                   ),
-                ),
-                const SizedBox(height: 20),
-                FadeInLeft(
-                  duration: const Duration(milliseconds: 600),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Card(
-                      elevation: 4,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(15)),
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(
-                          children: [
-                            const Text(
-                              "Apoya a Tekko",
-                              style: TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.chocolateNewDark,
-                              ),
-                            ),
-                            SizedBox(height: 5),
-                            Text(
-                              userName != null
-                                  ? "¡Hola $userName! 🌟 Gracias a tu apoyo, Tekko sigue gratuita. Ver anuncios nos ayuda a apoyar a más familias."
-                                  : "¡Gracias por tu apoyo! 🌟 Tekko sigue gratuita. Cada anuncio ayuda a más familias.",
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w600,
-                                height: 1.4,
-                                color: AppColors.chocolateNewDark,
-                              ),
-                            ),
-                            const SizedBox(height: 15),
-                            Column(
-                              children: const [
-                                BuildInfoItem(
-                                  icon: HugeIcons.strokeRoundedSchool,
-                                  text:
-                                      "Crear herramientas educativas accesibles",
-                                ),
-                                BuildInfoItem(
-                                  icon: HugeIcons.strokeRoundedHealtcare,
-                                  text:
-                                      "Brindar apoyo a niños y niñas con autismo",
-                                ),
-                                BuildInfoItem(
-                                  icon: HugeIcons.strokeRoundedHeartCheck,
-                                  text:
-                                      "Mantener la app gratuita para todas las familias",
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 30),
-                if (_bannerAd != null)
+                  const SizedBox(height: 10),
                   Container(
-                    alignment: Alignment.center,
-                    width: _bannerAd!.size.width.toDouble(),
-                    height: _bannerAd!.size.height.toDouble(),
-                    child: AdWidget(ad: _bannerAd!),
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceWarm,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: AppColors.borderSoft, width: 1.4),
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          _userName != null
+                              ? '¡Hola $_userName! Gracias por acompañar a Tekko'
+                              : '¡Gracias por acompañar a Tekko!',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Cada anuncio visto desde este espacio adulto nos ayuda a financiar servidores y crear nuevo material gratuito.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 14,
+                            height: 1.4,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        const BuildInfoItem(
+                          icon: HugeIcons.strokeRoundedSchool,
+                          text: 'Crear herramientas educativas accesibles',
+                        ),
+                        const BuildInfoItem(
+                          icon: HugeIcons.strokeRoundedHealtcare,
+                          text: 'Brindar apoyo a niños y niñas con autismo',
+                        ),
+                        const BuildInfoItem(
+                          icon: HugeIcons.strokeRoundedHeartCheck,
+                          text: 'Mantener Tekko gratuita para las familias',
+                        ),
+                        const SizedBox(height: 18),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton.icon(
+                            onPressed: _showInterstitialAd,
+                            icon: const Icon(Icons.play_circle_fill_rounded),
+                            label: const Text('Apoyar viendo un anuncio'),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                const SizedBox(height: 20),
-                ElevatedButton.icon(
-                  onPressed: _showInterstitialAd,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.chocolateNewDark,
-                    padding: const EdgeInsets.symmetric(
-                        vertical: 15, horizontal: 20),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
-                  ),
-                  icon: const Icon(Icons.play_arrow, color: Colors.white),
-                  label: const Text(
-                    "Apoya viendo un anuncio 🎬",
-                    style: TextStyle(
-                        color: Colors.white, fontWeight: FontWeight.bold),
-                  ),
-                ),
-                const SizedBox(height: 30),
-              ],
+                  if (_isBannerLoaded && _bannerAd != null) ...[
+                    const SizedBox(height: 18),
+                    SizedBox(
+                      width: _bannerAd!.size.width.toDouble(),
+                      height: _bannerAd!.size.height.toDouble(),
+                      child: AdWidget(ad: _bannerAd!),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         ],
