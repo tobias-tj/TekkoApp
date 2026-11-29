@@ -1,13 +1,13 @@
-import 'package:animate_do/animate_do.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_datetime_picker_plus/flutter_datetime_picker_plus.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:tekko/components/admin/forms/tekko_datetime_field.dart';
+import 'package:tekko/components/admin/forms/tekko_form_section_card.dart';
+import 'package:tekko/components/common/tekko_header_bar.dart';
 import 'package:tekko/features/api/data/bloc/activity/activity_bloc.dart';
 import 'package:tekko/features/api/data/models/form_activity_model.dart';
-import 'package:tekko/features/core/utils/format_date.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
 import 'package:tekko/styles/app_colors.dart';
 import 'package:tekko/utils/ad_helper.dart';
@@ -20,8 +20,23 @@ class CreateActivityScreen extends StatefulWidget {
 }
 
 class _CreateActivityScreenState extends State<CreateActivityScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _titleController = TextEditingController();
+  final _descriptionController = TextEditingController();
+
   InterstitialAd? _interstitialAd;
   bool _isSubmitting = false;
+  DateTime? _startTime;
+  DateTime? _endTime;
+  int? _selectedExperience = 10;
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _descriptionController.dispose();
+    _interstitialAd?.dispose();
+    super.dispose();
+  }
 
   void _loadInterstitial() {
     InterstitialAd.load(
@@ -31,541 +46,302 @@ class _CreateActivityScreenState extends State<CreateActivityScreen> {
         onAdLoaded: (ad) {
           _interstitialAd = ad;
           _interstitialAd?.setImmersiveMode(true);
-          _interstitialAd?.show();
-
           _interstitialAd?.fullScreenContentCallback =
               FullScreenContentCallback(
-            onAdDismissedFullScreenContent: (ad) {
-              ad.dispose();
-            },
-            onAdFailedToShowFullScreenContent: (ad, error) {
-              ad.dispose();
-            },
+            onAdDismissedFullScreenContent: (ad) => ad.dispose(),
+            onAdFailedToShowFullScreenContent: (ad, _) => ad.dispose(),
           );
+          _interstitialAd?.show();
         },
-        onAdFailedToLoad: (error) {
-          debugPrint('Failed to load interstitial ad: $error');
-        },
+        onAdFailedToLoad: (_) {},
       ),
     );
   }
 
-  final _formKey = GlobalKey<FormState>();
-
-  final _titleController = TextEditingController();
-  final _descriptionController = TextEditingController();
-
-  DateTime? _startTime;
-  DateTime? _endTime;
-
-  int? _selectedExperience;
-
-  void _pickDateTime({required bool isStart}) {
-    DatePicker.showDateTimePicker(
-      context,
-      showTitleActions: true,
-      minTime: DateTime.now(),
-      maxTime: DateTime(2030),
-      locale: LocaleType.es,
-      onConfirm: (date) {
-        setState(() {
-          if (isStart) {
-            _startTime = date;
-
-            // 👇 Si ya había un endTime y quedó inválido, lo reseteamos
-            if (_endTime != null && _endTime!.isBefore(_startTime!)) {
-              _endTime = null;
-            }
-          } else {
-            if (_startTime != null && date.isBefore(_startTime!)) {
-              // 👇 Aviso visual
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                      'La fecha de vencimiento debe ser mayor que la de inicio'),
-                  backgroundColor: Colors.red,
-                ),
-              );
-            } else {
-              _endTime = date;
-            }
-          }
-        });
-      },
+  Future<void> _pickDateTime({required bool isStart}) async {
+    final selected = await pickTekkoDateTime(
+      context: context,
+      initialDate: isStart ? _startTime : (_endTime ?? _startTime),
+      minDate: isStart ? DateTime.now() : (_startTime ?? DateTime.now()),
     );
+
+    if (selected == null || !mounted) return;
+
+    setState(() {
+      if (isStart) {
+        _startTime = selected;
+        if (_endTime != null && !_endTime!.isAfter(selected)) {
+          _endTime = selected.add(const Duration(hours: 1));
+        }
+      } else {
+        if (_startTime != null && !selected.isAfter(_startTime!)) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'La fecha de vencimiento debe ser posterior a la de inicio',
+              ),
+              backgroundColor: AppColors.dangerRed,
+            ),
+          );
+        } else {
+          _endTime = selected;
+        }
+      }
+    });
   }
 
-  void _submitForm() async {
-    if (_isSubmitting) return; // 🚫 Evita múltiples toques
-    setState(() => _isSubmitting = true); // 🔒 Bloquear
+  Future<void> _submitForm() async {
+    if (_isSubmitting) return;
+
+    if (!_formKey.currentState!.validate()) return;
+
+    if (_startTime == null || _endTime == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Selecciona la fecha de inicio y de vencimiento'),
+          backgroundColor: AppColors.warningAmber,
+        ),
+      );
+      return;
+    }
+
+    if (!_endTime!.isAfter(_startTime!)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'La fecha de vencimiento debe ser posterior a la fecha de inicio',
+          ),
+          backgroundColor: AppColors.dangerRed,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
 
     final token = await StorageUtils.getString('token');
+    if (!mounted || token == null) {
+      if (mounted) setState(() => _isSubmitting = false);
+      return;
+    }
 
-    if (_formKey.currentState!.validate() &&
-        _startTime != null &&
-        _endTime != null) {
-      if (_endTime!.isBefore(_startTime!) ||
-          _endTime!.isAtSameMomentAs(_startTime!)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-                'La fecha de vencimiento debe ser posterior a la fecha de inicio'),
-            backgroundColor: Colors.red,
+    final detail = Detail(
+      startActivityTime: _startTime!,
+      expirationActivityTime: _endTime!,
+      titleActivity: _titleController.text.trim(),
+      descriptionActivity: _descriptionController.text.trim(),
+      experienceActivity: _selectedExperience ?? 10,
+    );
+
+    context.read<ActivityBloc>().add(
+          ActivityRequested(
+            activityModel: FormActivityModel(detail: detail, token: token),
           ),
         );
-        setState(() => _isSubmitting = false); // 🔓 Desbloquear si hay error
-        return;
-      }
+  }
 
-      final detail = Detail(
-        startActivityTime: _startTime!,
-        expirationActivityTime: _endTime!,
-        titleActivity: _titleController.text,
-        descriptionActivity: _descriptionController.text,
-        experienceActivity: _selectedExperience ?? 0,
-      );
-
-      final formModel = FormActivityModel(detail: detail, token: token!);
-
-      context
-          .read<ActivityBloc>()
-          .add(ActivityRequested(activityModel: formModel));
+  void _handleBack() {
+    if (context.canPop()) {
+      context.pop();
     } else {
-      setState(() => _isSubmitting = false);
+      context.goNamed('adminHome');
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    const quickXpValues = [5, 10, 15, 20, 30, 50];
+
     return BlocListener<ActivityBloc, ActivityState>(
-      listener: (context, state) {
+      listener: (context, state) async {
         if (state is ActivitySuccess) {
           setState(() => _isSubmitting = false);
-
-          // Limpiar campos
-          _formKey.currentState?.reset();
-          _titleController.clear();
-          _descriptionController.clear();
-          setState(() {
-            _selectedExperience = null;
-            _startTime = null;
-            _endTime = null;
-          });
-
-          // Mostrar notificación
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('¡Actividad creada con éxito!'),
-              backgroundColor: Colors.green,
-              duration: Duration(seconds: 2),
+              content: Text('Actividad creada con éxito'),
+              backgroundColor: AppColors.successGreen,
             ),
           );
 
-          Future.delayed(const Duration(milliseconds: 500), () async {
-            if (mounted) {
-              // Manejo de contador
-              int count = await StorageUtils.getInt('activity_counter') ?? 0;
-              count++;
+          int count = await StorageUtils.getInt('activity_counter') ?? 0;
+          count++;
+          if (count >= 3) {
+            _loadInterstitial();
+            count = 0;
+          }
+          await StorageUtils.setInt('activity_counter', count);
 
-              if (count >= 3) {
-                // Mostrar publicidad
-                _loadInterstitial();
-                count = 0; // reiniciar
-              }
-
-              // Guardar nuevo valor
-              await StorageUtils.setInt('activity_counter', count);
-
-              context.goNamed('adminHome');
-            }
-          });
+          if (!context.mounted) return;
+          context.goNamed('adminHome');
         } else if (state is ActivityError) {
           setState(() => _isSubmitting = false);
-
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(state.message),
-              backgroundColor: Colors.red,
-              duration: const Duration(seconds: 2),
+              backgroundColor: AppColors.dangerRed,
             ),
           );
         }
       },
       child: Scaffold(
-        backgroundColor: AppColors.softCream,
-        appBar: AppBar(
-          backgroundColor: AppColors.softCream,
-          elevation: 0,
-          title: FadeInRight(
-            child: const Text(
-              'Crear Nueva Actividad',
-              style: TextStyle(
-                color: AppColors.chocolateNewDark,
-                fontWeight: FontWeight.bold,
-                fontSize: 22,
+        backgroundColor: AppColors.brandCream,
+        body: Column(
+          children: [
+            TekkoHeaderBar(
+              title: 'Asignar Actividad',
+              subtitle: 'Prepara una rutina guiada para hoy',
+              showBack: true,
+              onBack: _handleBack,
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    children: [
+                      TekkoFormSectionCard(
+                        icon: HugeIcons.strokeRoundedText,
+                        title: 'Título de la actividad',
+                        helperText: 'Ej.: Ordenar juguetes, Leer juntos',
+                        child: TextFormField(
+                          controller: _titleController,
+                          decoration: const InputDecoration(
+                            hintText: 'Escribe un título claro y breve',
+                          ),
+                          validator: (value) =>
+                              (value == null || value.trim().isEmpty)
+                                  ? 'Ingresa el título de la actividad'
+                                  : null,
+                        ),
+                      ),
+                      TekkoFormSectionCard(
+                        icon: HugeIcons.strokeRoundedDocumentValidation,
+                        title: 'Descripción opcional',
+                        helperText: 'Pasos o detalles para realizarla juntos',
+                        child: TextFormField(
+                          controller: _descriptionController,
+                          maxLines: 3,
+                          decoration: const InputDecoration(
+                            hintText: 'Describe en pocas palabras la actividad...',
+                          ),
+                        ),
+                      ),
+                      TekkoFormSectionCard(
+                        icon: HugeIcons.strokeRoundedStar,
+                        title: 'Recompensa de experiencia',
+                        helperText: 'Puntos que sumará al completarla',
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: quickXpValues.map((xp) {
+                                final isSelected = _selectedExperience == xp;
+                                return ChoiceChip(
+                                  label: Text('+$xp XP'),
+                                  selected: isSelected,
+                                  onSelected: (_) => setState(
+                                    () => _selectedExperience = xp,
+                                  ),
+                                  selectedColor: AppColors.brandChocolate,
+                                  backgroundColor: Colors.white,
+                                  labelStyle: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: isSelected
+                                        ? Colors.white
+                                        : AppColors.textPrimary,
+                                  ),
+                                  showCheckmark: false,
+                                );
+                              }).toList(),
+                            ),
+                            const SizedBox(height: 10),
+                            DropdownButtonFormField<int>(
+                              initialValue: _selectedExperience,
+                              decoration: const InputDecoration(
+                                hintText: 'O elige otro puntaje (1 a 50)',
+                              ),
+                              items: List.generate(50, (index) {
+                                final value = index + 1;
+                                return DropdownMenuItem(
+                                  value: value,
+                                  child: Text('$value puntos de experiencia'),
+                                );
+                              }),
+                              onChanged: (value) {
+                                setState(() => _selectedExperience = value);
+                              },
+                              validator: (value) => value == null
+                                  ? 'Selecciona los puntos de experiencia'
+                                  : null,
+                            ),
+                          ],
+                        ),
+                      ),
+                      TekkoFormSectionCard(
+                        icon: HugeIcons.strokeRoundedCalendarAdd01,
+                        title: 'Horario',
+                        helperText: 'Cuándo empieza y hasta qué hora está disponible',
+                        child: Column(
+                          children: [
+                            TekkoDateTimeField(
+                              placeholder: 'Seleccionar inicio',
+                              value: _startTime,
+                              onTap: () => _pickDateTime(isStart: true),
+                            ),
+                            const SizedBox(height: 10),
+                            TekkoDateTimeField(
+                              placeholder: 'Seleccionar vencimiento',
+                              value: _endTime,
+                              onTap: () => _pickDateTime(isStart: false),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SafeArea(
+                        top: false,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: _isSubmitting ? null : _handleBack,
+                                child: const Text('Cancelar'),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              flex: 2,
+                              child: ElevatedButton.icon(
+                                onPressed: _isSubmitting ? null : _submitForm,
+                                icon: _isSubmitting
+                                    ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          color: Colors.white,
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Icon(Icons.check_rounded),
+                                label: Text(
+                                  _isSubmitting
+                                      ? 'Guardando...'
+                                      : 'Guardar actividad',
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
-          ),
-          leading: IconButton(
-            icon: FadeInLeft(
-              child: const Icon(Icons.arrow_back,
-                  color: AppColors.chocolateNewDark, size: 28),
-            ),
-            onPressed: () => context.pop(),
-          ),
-        ),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              children: [
-                // Card para Título
-                FadeInUp(
-                  child: Card(
-                    elevation: 3,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    color: Colors.white,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                HugeIcons.strokeRoundedText,
-                                size: 28,
-                                color: AppColors.chocolateNewDark,
-                              ),
-                              const SizedBox(width: 12),
-                              const Text(
-                                'Título de la Actividad',
-                                style: TextStyle(
-                                  color: AppColors.chocolateNewDark,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          TextFormField(
-                            controller: _titleController,
-                            decoration: InputDecoration(
-                              hintText: 'Ingrese el título de la actividad',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                            validator: (value) => value!.isEmpty
-                                ? 'Este campo es requerido'
-                                : null,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Card para Descripción
-                FadeInUp(
-                  delay: const Duration(milliseconds: 100),
-                  child: Card(
-                    elevation: 3,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    color: Colors.white,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                HugeIcons.strokeRoundedDocumentValidation,
-                                size: 28,
-                                color: AppColors.chocolateNewDark,
-                              ),
-                              const SizedBox(width: 12),
-                              const Text(
-                                'Descripción',
-                                style: TextStyle(
-                                  color: AppColors.chocolateNewDark,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          TextFormField(
-                            controller: _descriptionController,
-                            maxLines: 3,
-                            decoration: InputDecoration(
-                              hintText: 'Describa la actividad...',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Card para Experiencia
-                FadeInUp(
-                  delay: const Duration(milliseconds: 200),
-                  child: Card(
-                    elevation: 3,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    color: Colors.white,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                HugeIcons.strokeRoundedStar,
-                                size: 28,
-                                color: AppColors.chocolateNewDark,
-                              ),
-                              const SizedBox(width: 12),
-                              const Text(
-                                'Puntos de Experiencia',
-                                style: TextStyle(
-                                  color: AppColors.chocolateNewDark,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          DropdownButtonFormField<int>(
-                            value: _selectedExperience,
-                            decoration: InputDecoration(
-                              hintText: 'Seleccione los puntos',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                            items: List.generate(50, (index) {
-                              final value = index + 1;
-                              return DropdownMenuItem(
-                                value: value,
-                                child: Text('$value puntos'),
-                              );
-                            }),
-                            onChanged: (value) {
-                              setState(() {
-                                _selectedExperience = value;
-                              });
-                            },
-                            validator: (value) => value == null
-                                ? 'Este campo es requerido'
-                                : null,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Card para Fecha de Inicio
-                FadeInUp(
-                  delay: const Duration(milliseconds: 300),
-                  child: Card(
-                    elevation: 3,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    color: Colors.white,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                HugeIcons.strokeRoundedCalendarAdd01,
-                                size: 28,
-                                color: AppColors.chocolateNewDark,
-                              ),
-                              const SizedBox(width: 12),
-                              const Text(
-                                'Fecha y Hora de Inicio',
-                                style: TextStyle(
-                                  color: AppColors.chocolateNewDark,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          ListTile(
-                            title: Text(
-                              _startTime != null
-                                  ? 'Inicio: ${formatDateTimePretty(_startTime!)}'
-                                  : 'Seleccionar fecha y hora',
-                              style: TextStyle(
-                                color: _startTime != null
-                                    ? Colors.black
-                                    : Colors.grey,
-                              ),
-                            ),
-                            trailing: Icon(
-                              Icons.calendar_today,
-                              color: AppColors.chocolateNewDark,
-                            ),
-                            onTap: () => _pickDateTime(isStart: true),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Card para Fecha de Vencimiento
-                FadeInUp(
-                  delay: const Duration(milliseconds: 400),
-                  child: Card(
-                    elevation: 3,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    color: Colors.white,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                HugeIcons.strokeRoundedCalendarCheckIn01,
-                                size: 28,
-                                color: AppColors.chocolateNewDark,
-                              ),
-                              const SizedBox(width: 12),
-                              const Text(
-                                'Fecha y Hora de Vencimiento',
-                                style: TextStyle(
-                                  color: AppColors.chocolateNewDark,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          ListTile(
-                            title: Text(
-                              _endTime != null
-                                  ? 'Vencimiento: ${formatDateTimePretty(_endTime!)}'
-                                  : 'Seleccionar fecha y hora',
-                              style: TextStyle(
-                                color: _endTime != null
-                                    ? Colors.black
-                                    : Colors.grey,
-                              ),
-                            ),
-                            trailing: Icon(
-                              Icons.calendar_today,
-                              color: AppColors.chocolateNewDark,
-                            ),
-                            onTap: () => _pickDateTime(isStart: false),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 30),
-
-                // Botones de acción
-                FadeInUp(
-                  delay: const Duration(milliseconds: 500),
-                  child: SafeArea(
-                    top: false,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: ElevatedButton(
-                            onPressed: _isSubmitting ? null : _submitForm,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.chocolateNewDark,
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            child: _isSubmitting
-                                ? const SizedBox(
-                                    width: 22,
-                                    height: 22,
-                                    child: CircularProgressIndicator(
-                                      color: Colors.white,
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Text(
-                                    'Crear Actividad',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: TextButton(
-                            onPressed: () => context.goNamed('adminHome'),
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                side: BorderSide(
-                                  color: AppColors.chocolateNewDark,
-                                  width: 2,
-                                ),
-                              ),
-                            ),
-                            child: const Text(
-                              'Cancelar',
-                              style: TextStyle(
-                                color: AppColors.chocolateNewDark,
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          ],
         ),
       ),
     );
