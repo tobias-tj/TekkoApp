@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lottie/lottie.dart';
+import 'package:tekko/components/account/tekko_tactile_button.dart';
+import 'package:tekko/components/account/tekko_wave_backgrounds.dart';
+import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/features/api/data/bloc/send_pin/send_pin_bloc.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
 import 'package:tekko/styles/app_colors.dart';
@@ -14,7 +17,8 @@ class LoadingScreen extends StatefulWidget {
 }
 
 class _LoadingScreenState extends State<LoadingScreen> {
-  String statusMessage = 'Validando correo...';
+  String _statusMessage = 'Preparando tu espacio familiar...';
+  String? _errorMessage;
 
   @override
   void initState() {
@@ -23,149 +27,133 @@ class _LoadingScreenState extends State<LoadingScreen> {
   }
 
   Future<void> _sendPinByEmail() async {
+    setState(() {
+      _errorMessage = null;
+      _statusMessage = 'Enviando PIN de seguridad al correo...';
+    });
+
     final token = await StorageUtils.getString('token');
-    if (token != null) {
+    if (!mounted) return;
+
+    if (token != null && token.isNotEmpty) {
       context.read<SendPinBloc>().add(SendPinRequested(token: token));
     } else {
-      _showError('No se encontró el token.');
+      setState(() {
+        _errorMessage = 'Tu sesión no está activa. Vuelve a iniciar sesión.';
+      });
     }
   }
 
-  void _showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: Colors.red[600],
-        content: Row(
-          children: [
-            Icon(Icons.error_outline, color: Colors.white),
-            const SizedBox(width: 12),
-            Expanded(
-                child:
-                    Text(message, style: const TextStyle(color: Colors.white))),
-          ],
-        ),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        margin: const EdgeInsets.all(16),
-      ),
-    );
-  }
-
   void _goNext() {
-    Future.delayed(const Duration(seconds: 2), () {
-      if (mounted) context.pushReplacement('/home');
+    Future.delayed(const Duration(milliseconds: 1400), () {
+      if (mounted) context.go('/home');
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-    final waveHeight = size.height * 0.3; // Calcula la altura del límite
-
     return Scaffold(
-      backgroundColor: AppColors.softCream,
+      backgroundColor: AppColors.brandCream,
       body: BlocListener<SendPinBloc, SendPinState>(
         listener: (context, state) {
           if (state is SendPinLoading) {
-            setState(() => statusMessage = 'Validando datos...');
+            setState(() {
+              _errorMessage = null;
+              _statusMessage = 'Validando datos familiares...';
+            });
           } else if (state is SendPinSuccess) {
-            setState(() => statusMessage = 'Validación completada');
-
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                backgroundColor: Colors.green[600],
-                content: Row(
-                  children: [
-                    Icon(Icons.check_circle_outline, color: Colors.white),
-                    const SizedBox(width: 12),
-                    Expanded(
-                        child: Text(state.message,
-                            style: const TextStyle(color: Colors.white))),
-                  ],
-                ),
-                behavior: SnackBarBehavior.floating,
-                duration: const Duration(seconds: 4),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8)),
-                margin: const EdgeInsets.all(16),
-              ),
-            );
-
+            setState(() {
+              _errorMessage = null;
+              _statusMessage = '¡Todo listo! Entrando a Tekko...';
+            });
+            TekkoTopNotice.success(context, state.message);
             _goNext();
           } else if (state is SendPinError) {
-            setState(() => statusMessage = 'Error al enviar PIN');
-            _showError(state.error);
+            setState(() {
+              _errorMessage = state.error;
+              _statusMessage = 'No pudimos enviar el PIN ahora';
+            });
+            TekkoTopNotice.warning(context, state.error);
           }
         },
-        child: Stack(
-          children: [
-            Container(
-              width: size.width,
-              height: size.height,
-              color: AppColors.softCream,
-            ),
-            const CustomBackground(),
-            Positioned(
-              top: waveHeight,
-              left: 0,
-              right: 0,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Lottie.asset("assets/animations/dogChill.json",
-                      width: 250, height: 250),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'TEKKO',
-                    style: TextStyle(
-                      fontSize: 38,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.softCreamDark,
-                      letterSpacing: 2,
-                      decoration: TextDecoration.none,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Lottie.asset("assets/animations/loadingFrame.json",
-                      width: 100, height: 100),
-                  const SizedBox(height: 5),
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 500),
-                    transitionBuilder: (child, anim) =>
-                        FadeTransition(opacity: anim, child: child),
-                    child: Text(
-                      statusMessage,
-                      key: ValueKey<String>(statusMessage),
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textColor,
-                        decoration: TextDecoration.none,
+        child: TekkoWelcomeHillBackground(
+          child: SafeArea(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 400),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text(
+                        'TEKKO',
+                        style: TextStyle(
+                          fontSize: 40,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 3,
+                          color: AppColors.brandChocolate,
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: 16),
+                      Lottie.asset(
+                        'assets/animations/dogChill.json',
+                        width: 220,
+                        height: 220,
+                      ),
+                      const SizedBox(height: 16),
+                      if (_errorMessage == null) ...[
+                        Lottie.asset(
+                          'assets/animations/loadingFrame.json',
+                          width: 84,
+                          height: 84,
+                        ),
+                        const SizedBox(height: 8),
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 280),
+                          child: Text(
+                            _statusMessage,
+                            key: ValueKey(_statusMessage),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ] else ...[
+                        Text(
+                          _errorMessage!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.brandCream,
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        TekkoTactileButton(
+                          label: 'Reintentar envío de PIN',
+                          icon: Icons.refresh_rounded,
+                          variant: TekkoButtonVariant.gold,
+                          onPressed: _sendPinByEmail,
+                        ),
+                        const SizedBox(height: 10),
+                        TekkoTactileButton(
+                          label: 'Continuar al Inicio',
+                          variant: TekkoButtonVariant.cream,
+                          onPressed: () => context.go('/home'),
+                        ),
+                      ],
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
-          ],
+          ),
         ),
       ),
-    );
-  }
-}
-
-class CustomBackground extends StatelessWidget {
-  const CustomBackground({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-    return Image.asset(
-      'assets/images/bgsplash.png',
-      width: size.width,
-      height: size.height,
-      fit: BoxFit.cover,
     );
   }
 }

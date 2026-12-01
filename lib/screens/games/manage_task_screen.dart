@@ -7,7 +7,9 @@ import 'package:tekko/components/admin/tasks/adult_task_summary_bar.dart';
 import 'package:tekko/components/common/tekko_confirm_dialog.dart';
 import 'package:tekko/components/common/tekko_empty_state.dart';
 import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/features/api/data/bloc/task/task_bloc.dart';
+import 'package:tekko/features/api/data/models/get_task_dto.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
 import 'package:tekko/styles/app_colors.dart';
 import 'package:tekko/utils/ad_helper.dart';
@@ -22,6 +24,7 @@ class ManageTaskScreen extends StatefulWidget {
 class _ManageTaskScreenState extends State<ManageTaskScreen> {
   InterstitialAd? _interstitialAd;
   String _filter = 'todas';
+  GetTaskDto? _cachedTaskData;
 
   @override
   void initState() {
@@ -62,9 +65,7 @@ class _ManageTaskScreenState extends State<ManageTaskScreen> {
       context.read<TaskBloc>().add(TaskGetRequested(token: token));
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se ha logrado obtener tareas')),
-      );
+      TekkoTopNotice.error(context, 'No pudimos obtener las tareas.');
     }
   }
 
@@ -88,9 +89,7 @@ class _ManageTaskScreenState extends State<ManageTaskScreen> {
       _loadInterstitial();
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se ha logrado eliminar las tareas')),
-      );
+      TekkoTopNotice.error(context, 'No se pudieron eliminar las tareas.');
     }
   }
 
@@ -111,8 +110,19 @@ class _ManageTaskScreenState extends State<ManageTaskScreen> {
       backgroundColor: AppColors.brandCream,
       body: BlocListener<TaskBloc, TaskState>(
         listener: (context, state) {
-          if (state is TaskSuccess) {
+          if (state is TaskGetSuccess) {
+            setState(() => _cachedTaskData = state.tasks);
+          } else if (state is TaskSuccess) {
             _getTaskData();
+          } else if (state is TaskDeleteSuccess) {
+            TekkoTopNotice.success(context, 'Todas las tareas fueron eliminadas.');
+            _getTaskData();
+          } else if (state is TaskError) {
+            if (_cachedTaskData != null) {
+              TekkoTopNotice.warning(context, state.message);
+            } else {
+              TekkoTopNotice.error(context, state.message);
+            }
           }
         },
         child: Column(
@@ -162,7 +172,7 @@ class _ManageTaskScreenState extends State<ManageTaskScreen> {
             Expanded(
               child: BlocBuilder<TaskBloc, TaskState>(
                 builder: (context, state) {
-                  if (state is TaskLoading) {
+                  if (state is TaskLoading && _cachedTaskData == null) {
                     return const Center(
                       child: CircularProgressIndicator(
                         color: AppColors.brandChocolate,
@@ -170,18 +180,21 @@ class _ManageTaskScreenState extends State<ManageTaskScreen> {
                     );
                   }
 
-                  if (state is TaskError) {
+                  if (state is TaskError && _cachedTaskData == null) {
                     return TekkoEmptyState(
                       icon: Icons.cloud_off_rounded,
-                      title: 'Error al cargar tareas',
+                      title: 'No pudimos cargar las tareas',
                       message: state.message,
                       actionLabel: 'Reintentar',
                       onAction: _getTaskData,
                     );
                   }
 
-                  if (state is TaskGetSuccess) {
-                    final taskData = state.tasks;
+                  final taskData = state is TaskGetSuccess
+                      ? state.tasks
+                      : _cachedTaskData;
+
+                  if (taskData != null) {
                     final pendingTasks = taskData.pendingTasks;
                     final totalTasks = taskData.taskList.length;
                     final completedTasks = totalTasks - pendingTasks;

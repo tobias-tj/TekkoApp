@@ -3,10 +3,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tekko/components/common/tekko_confirm_dialog.dart';
 import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/components/profile_icon_manager.dart';
 import 'package:tekko/components/settings/settings_group_card.dart';
 import 'package:tekko/components/settings/settings_profile_header_card.dart';
 import 'package:tekko/features/api/data/bloc/setting/setting_bloc.dart';
+import 'package:tekko/features/api/data/models/details_profile_dto.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
 import 'package:tekko/styles/app_colors.dart';
 
@@ -19,6 +21,7 @@ class AdminSettingScreen extends StatefulWidget {
 
 class _AdminSettingScreenState extends State<AdminSettingScreen> {
   String _selectedIcon = 'assets/images/iconProfile.png';
+  DetailsProfileDto? _cachedProfile;
 
   @override
   void initState() {
@@ -40,9 +43,7 @@ class _AdminSettingScreenState extends State<AdminSettingScreen> {
       context.read<SettingBloc>().add(SettingProfileRequested(token: token));
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se pudo cargar el perfil')),
-      );
+      TekkoTopNotice.error(context, 'No pudimos cargar el perfil.');
     }
   }
 
@@ -68,9 +69,13 @@ class _AdminSettingScreenState extends State<AdminSettingScreen> {
       backgroundColor: AppColors.brandCream,
       body: BlocListener<SettingBloc, SettingState>(
         listener: (context, state) {
-          if (state is SettingUpdateProfileSuccess ||
+          if (state is SettingProfileSuccess) {
+            setState(() => _cachedProfile = state.detailsProfileDto);
+          } else if (state is SettingUpdateProfileSuccess ||
               state is SettingUpdatePinTokenSuccess) {
             _getSettingData();
+          } else if (state is SettingError) {
+            TekkoTopNotice.warning(context, state.message);
           }
         },
         child: Column(
@@ -82,13 +87,12 @@ class _AdminSettingScreenState extends State<AdminSettingScreen> {
             Expanded(
               child: BlocBuilder<SettingBloc, SettingState>(
                 builder: (context, state) {
-                  String parentName = 'Cuenta Familiar';
-                  String email = '';
+                  final profile = state is SettingProfileSuccess
+                      ? state.detailsProfileDto
+                      : _cachedProfile;
 
-                  if (state is SettingProfileSuccess) {
-                    parentName = state.detailsProfileDto.parentName;
-                    email = state.detailsProfileDto.email;
-                  }
+                  final parentName = profile?.parentName ?? 'Cuenta Familiar';
+                  final email = profile?.email ?? '';
 
                   return ListView(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
@@ -97,7 +101,7 @@ class _AdminSettingScreenState extends State<AdminSettingScreen> {
                         avatarAsset: _selectedIcon,
                         primaryName: parentName,
                         secondaryLine: email,
-                        isLoading: state is SettingLoading,
+                        isLoading: state is SettingLoading && profile == null,
                       ),
                       SettingsGroupCard(
                         title: 'Cuenta',
@@ -107,16 +111,16 @@ class _AdminSettingScreenState extends State<AdminSettingScreen> {
                             title: 'Editar perfil familiar',
                             subtitle: 'Nombres, edad y resumen de actividad',
                             onTap: () {
-                              if (state is SettingProfileSuccess) {
+                              if (profile != null) {
                                 context.pushNamed(
                                   'profileDetails',
-                                  extra: state.detailsProfileDto,
+                                  extra: profile,
                                 );
                               } else {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Cargando perfil...'),
-                                  ),
+                                _getSettingData();
+                                TekkoTopNotice.info(
+                                  context,
+                                  'Cargando datos del perfil, intenta nuevamente en un instante.',
                                 );
                               }
                             },

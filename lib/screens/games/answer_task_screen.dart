@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lottie/lottie.dart';
 import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/features/api/data/bloc/experience/experience_bloc.dart';
 import 'package:tekko/features/api/data/bloc/task/task_bloc.dart';
 import 'package:tekko/features/api/data/models/get_task_dto.dart';
@@ -24,6 +25,7 @@ class _AnswerTaskScreenState extends State<AnswerTaskScreen> {
   final TextEditingController _controller = TextEditingController();
   bool _isSaving = false;
   int? _submittedAnswer;
+  String? _answerError;
 
   @override
   void dispose() {
@@ -43,28 +45,28 @@ class _AnswerTaskScreenState extends State<AnswerTaskScreen> {
     if (_isSaving) return;
     final rawText = _controller.text.trim();
     if (rawText.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Por favor escribe una respuesta')),
-      );
+      setState(() => _answerError = 'Escribe tu respuesta para continuar.');
       return;
     }
 
     final childAnswer = int.tryParse(rawText);
     if (childAnswer == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Por favor escribe un número válido')),
-      );
+      setState(() => _answerError = 'Escribe un número entero válido.');
       return;
     }
 
     setState(() {
+      _answerError = null;
       _isSaving = true;
       _submittedAnswer = childAnswer;
     });
 
     try {
       final token = await StorageUtils.getString('token');
-      if (!mounted || token == null) return;
+      if (!mounted || token == null) {
+        if (mounted) setState(() => _isSaving = false);
+        return;
+      }
 
       final updateTaskModel = UpdateTaskStatusDto(
         token: token,
@@ -78,9 +80,7 @@ class _AnswerTaskScreenState extends State<AnswerTaskScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _isSaving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se pudo guardar la respuesta')),
-      );
+      TekkoTopNotice.error(context, 'No se pudo guardar tu respuesta.');
     }
   }
 
@@ -91,8 +91,9 @@ class _AnswerTaskScreenState extends State<AnswerTaskScreen> {
       context.read<ExperienceBloc>().add(UpdateExperienceEvent(token, points));
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se pudo actualizar la experiencia')),
+      TekkoTopNotice.warning(
+        context,
+        'No pudimos sincronizar tu experiencia en este momento.',
       );
     }
   }
@@ -108,18 +109,17 @@ class _AnswerTaskScreenState extends State<AnswerTaskScreen> {
           final isCorrect = _submittedAnswer == widget.task.correctanswer;
           setState(() => _isSaving = false);
 
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                isCorrect
-                    ? '¡Respuesta correcta! Ganaste +5 XP'
-                    : 'Casi lo logras. La respuesta correcta era ${widget.task.correctanswer} (+2 XP)',
-              ),
-              backgroundColor:
-                  isCorrect ? AppColors.successGreen : AppColors.warningAmber,
-              duration: const Duration(seconds: 2),
-            ),
-          );
+          if (isCorrect) {
+            TekkoTopNotice.success(
+              context,
+              '¡Respuesta correcta! Ganaste +5 XP.',
+            );
+          } else {
+            TekkoTopNotice.info(
+              context,
+              'Casi lo logras. La respuesta era ${widget.task.correctanswer} (+2 XP).',
+            );
+          }
 
           _updateExperience(isCorrect ? 5 : 2);
           _controller.clear();
@@ -130,12 +130,7 @@ class _AnswerTaskScreenState extends State<AnswerTaskScreen> {
           });
         } else if (state is TaskError) {
           setState(() => _isSaving = false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(state.message),
-              backgroundColor: AppColors.dangerRed,
-            ),
-          );
+          TekkoTopNotice.error(context, state.message);
         }
       },
       child: Scaffold(
@@ -218,9 +213,15 @@ class _AnswerTaskScreenState extends State<AnswerTaskScreen> {
                               fontWeight: FontWeight.w800,
                               color: AppColors.textPrimary,
                             ),
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                               hintText: 'Escribe tu respuesta',
+                              errorText: _answerError,
                             ),
+                            onChanged: (_) {
+                              if (_answerError != null) {
+                                setState(() => _answerError = null);
+                              }
+                            },
                             onSubmitted: (_) => _submitAnswer(task.taskid),
                           ),
                           const SizedBox(height: 20),

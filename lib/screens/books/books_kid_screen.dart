@@ -7,6 +7,7 @@ import 'package:tekko/components/books/book_kid_header.dart';
 import 'package:tekko/components/books/filter_niveles_kid.dart';
 import 'package:tekko/components/common/tekko_confirm_dialog.dart';
 import 'package:tekko/components/common/tekko_empty_state.dart';
+import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/features/api/data/bloc/book/book_bloc.dart';
 import 'package:tekko/features/api/data/bloc/experience/experience_bloc.dart';
 import 'package:tekko/features/api/data/models/get_book_kid_dto.dart';
@@ -25,6 +26,8 @@ class _BooksKidScreenState extends State<BooksKidScreen>
   int selectedLevel = 1;
   int currentPage = 1;
   bool isLoadingMore = false;
+  bool _pendingReset = false;
+  String? _loadErrorMessage;
 
   List<BooksKid> paginatedBooks = [];
   bool hasMore = true;
@@ -49,19 +52,28 @@ class _BooksKidScreenState extends State<BooksKidScreen>
     super.dispose();
   }
 
-  Future<void> _fetchPaginatedBooks({bool reset = false}) async {
+  Future<void> _fetchPaginatedBooks({
+    bool reset = false,
+    bool clearCurrent = false,
+  }) async {
     final token = await StorageUtils.getString('token');
     if (!mounted || token == null) return;
 
     if (reset) {
       currentPage = 1;
-      paginatedBooks.clear();
+      _pendingReset = true;
       hasMore = true;
+      if (clearCurrent) {
+        paginatedBooks.clear();
+      }
     }
 
     if (!hasMore) return;
 
-    setState(() => isLoadingMore = true);
+    setState(() {
+      isLoadingMore = true;
+      _loadErrorMessage = null;
+    });
 
     context.read<BookBloc>().add(
           BookKidRequested(
@@ -108,25 +120,39 @@ class _BooksKidScreenState extends State<BooksKidScreen>
               if (state is BookKidGetSuccess) {
                 setState(() {
                   hasMore = state.booksList.hasMore;
-                  paginatedBooks.addAll(state.booksList.booksListData);
+                  if (_pendingReset) {
+                    paginatedBooks = List.of(state.booksList.booksListData);
+                    _pendingReset = false;
+                  } else {
+                    paginatedBooks.addAll(state.booksList.booksListData);
+                  }
                   isLoadingMore = false;
+                  _loadErrorMessage = null;
                 });
               }
 
               if (state is BookError) {
-                setState(() => isLoadingMore = false);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(state.message)),
-                );
+                setState(() {
+                  if (!isLoadingMore) return;
+                  if (!_pendingReset && currentPage > 1) {
+                    currentPage--;
+                  }
+                  _pendingReset = false;
+                  isLoadingMore = false;
+                  _loadErrorMessage = state.message;
+                });
+                if (paginatedBooks.isNotEmpty) {
+                  TekkoTopNotice.warning(context, state.message);
+                } else {
+                  TekkoTopNotice.error(context, state.message);
+                }
               }
             },
           ),
           BlocListener<ExperienceBloc, ExperienceState>(
             listener: (context, state) {
               if (state is ExperienceError) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(state.message)),
-                );
+                TekkoTopNotice.warning(context, state.message);
               }
             },
           ),
@@ -182,7 +208,7 @@ class _BooksKidScreenState extends State<BooksKidScreen>
                           setState(() {
                             selectedLevel = nivel;
                           });
-                          _fetchPaginatedBooks(reset: true);
+                          _fetchPaginatedBooks(reset: true, clearCurrent: true);
                         },
                         onLockedTap: () => _showLockedLevelDialog(nivel),
                       );
@@ -199,6 +225,14 @@ class _BooksKidScreenState extends State<BooksKidScreen>
                       ),
                     ),
                   )
+                else if (paginatedBooks.isEmpty && _loadErrorMessage != null)
+                  TekkoEmptyState(
+                    icon: Icons.cloud_off_rounded,
+                    title: 'No pudimos cargar los cuentos',
+                    message: _loadErrorMessage!,
+                    actionLabel: 'Reintentar',
+                    onAction: () => _fetchPaginatedBooks(reset: true),
+                  )
                 else if (paginatedBooks.isEmpty)
                   TekkoEmptyState(
                     lottieAsset: 'assets/animations/dogChill.json',
@@ -209,7 +243,10 @@ class _BooksKidScreenState extends State<BooksKidScreen>
                     onAction: selectedLevel != 1
                         ? () {
                             setState(() => selectedLevel = 1);
-                            _fetchPaginatedBooks(reset: true);
+                            _fetchPaginatedBooks(
+                              reset: true,
+                              clearCurrent: true,
+                            );
                           }
                         : null,
                   )

@@ -6,6 +6,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:tekko/components/admin/forms/tekko_datetime_field.dart';
 import 'package:tekko/components/admin/forms/tekko_form_section_card.dart';
 import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/features/api/data/bloc/activity/activity_bloc.dart';
 import 'package:tekko/features/api/data/models/form_activity_model.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
@@ -29,6 +30,7 @@ class _CreateActivityScreenState extends State<CreateActivityScreen> {
   DateTime? _startTime;
   DateTime? _endTime;
   int? _selectedExperience = 10;
+  String? _scheduleError;
 
   @override
   void dispose() {
@@ -70,21 +72,17 @@ class _CreateActivityScreenState extends State<CreateActivityScreen> {
     setState(() {
       if (isStart) {
         _startTime = selected;
+        _scheduleError = null;
         if (_endTime != null && !_endTime!.isAfter(selected)) {
           _endTime = selected.add(const Duration(hours: 1));
         }
       } else {
         if (_startTime != null && !selected.isAfter(_startTime!)) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'La fecha de vencimiento debe ser posterior a la de inicio',
-              ),
-              backgroundColor: AppColors.dangerRed,
-            ),
-          );
+          _scheduleError =
+              'La hora de vencimiento debe ser posterior a la de inicio.';
         } else {
           _endTime = selected;
+          _scheduleError = null;
         }
       }
     });
@@ -93,31 +91,29 @@ class _CreateActivityScreenState extends State<CreateActivityScreen> {
   Future<void> _submitForm() async {
     if (_isSubmitting) return;
 
-    if (!_formKey.currentState!.validate()) return;
+    final isFormValid = _formKey.currentState!.validate();
 
     if (_startTime == null || _endTime == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Selecciona la fecha de inicio y de vencimiento'),
-          backgroundColor: AppColors.warningAmber,
-        ),
-      );
+      setState(() {
+        _scheduleError = 'Selecciona la fecha de inicio y la de vencimiento.';
+      });
       return;
     }
 
     if (!_endTime!.isAfter(_startTime!)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'La fecha de vencimiento debe ser posterior a la fecha de inicio',
-          ),
-          backgroundColor: AppColors.dangerRed,
-        ),
-      );
+      setState(() {
+        _scheduleError =
+            'La fecha de vencimiento debe ser posterior a la de inicio.';
+      });
       return;
     }
 
-    setState(() => _isSubmitting = true);
+    if (!isFormValid) return;
+
+    setState(() {
+      _scheduleError = null;
+      _isSubmitting = true;
+    });
 
     final token = await StorageUtils.getString('token');
     if (!mounted || token == null) {
@@ -156,12 +152,7 @@ class _CreateActivityScreenState extends State<CreateActivityScreen> {
       listener: (context, state) async {
         if (state is ActivitySuccess) {
           setState(() => _isSubmitting = false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Actividad creada con éxito'),
-              backgroundColor: AppColors.successGreen,
-            ),
-          );
+          TekkoTopNotice.success(context, '¡Actividad creada con éxito!');
 
           int count = await StorageUtils.getInt('activity_counter') ?? 0;
           count++;
@@ -175,12 +166,7 @@ class _CreateActivityScreenState extends State<CreateActivityScreen> {
           context.goNamed('adminHome');
         } else if (state is ActivityError) {
           setState(() => _isSubmitting = false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(state.message),
-              backgroundColor: AppColors.dangerRed,
-            ),
-          );
+          TekkoTopNotice.error(context, state.message);
         }
       },
       child: Scaffold(
@@ -285,6 +271,7 @@ class _CreateActivityScreenState extends State<CreateActivityScreen> {
                         title: 'Horario',
                         helperText: 'Cuándo empieza y hasta qué hora está disponible',
                         child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             TekkoDateTimeField(
                               placeholder: 'Seleccionar inicio',
@@ -297,6 +284,32 @@ class _CreateActivityScreenState extends State<CreateActivityScreen> {
                               value: _endTime,
                               onTap: () => _pickDateTime(isStart: false),
                             ),
+                            if (_scheduleError != null) ...[
+                              const SizedBox(height: 8),
+                              Semantics(
+                                liveRegion: true,
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.error_outline_rounded,
+                                      size: 16,
+                                      color: AppColors.dangerRed,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        _scheduleError!,
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.dangerRed,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),

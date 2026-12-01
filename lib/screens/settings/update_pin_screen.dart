@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:tekko/components/admin/forms/tekko_form_section_card.dart';
 import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/features/api/data/bloc/setting/setting_bloc.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
 import 'package:tekko/styles/app_colors.dart';
@@ -25,6 +26,10 @@ class _UpdatePinScreenState extends State<UpdatePinScreen> {
   bool _showNewPin = false;
   bool _showConfirmPin = false;
 
+  String? _currentError;
+  String? _newError;
+  String? _confirmError;
+
   @override
   void dispose() {
     _currentPinController.dispose();
@@ -40,37 +45,24 @@ class _UpdatePinScreenState extends State<UpdatePinScreen> {
     final newPin = _newPinController.text.trim();
     final confirmPin = _confirmPinController.text.trim();
 
-    if (currentPin.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Ingresa tu PIN actual'),
-          backgroundColor: AppColors.warningAmber,
-        ),
-      );
+    setState(() {
+      _currentError =
+          currentPin.isEmpty ? 'Ingresa tu PIN actual para continuar' : null;
+      _newError = (newPin.length < 4 || newPin.length > 8)
+          ? 'El nuevo PIN debe tener entre 4 y 8 caracteres'
+          : null;
+      _confirmError = newPin != confirmPin
+          ? 'La confirmación no coincide con el nuevo PIN'
+          : null;
+    });
+
+    if (_currentError != null || _newError != null || _confirmError != null) {
       return;
     }
 
-    if (newPin.length < 4 || newPin.length > 8) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('El nuevo PIN debe tener entre 4 y 8 caracteres'),
-          backgroundColor: AppColors.warningAmber,
-        ),
-      );
-      return;
-    }
-
-    if (newPin != confirmPin) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('La confirmación no coincide con el nuevo PIN'),
-          backgroundColor: AppColors.dangerRed,
-        ),
-      );
-      return;
-    }
-
+    FocusScope.of(context).unfocus();
     setState(() => _isLoading = true);
+
     final token = await StorageUtils.getString('token');
     if (!mounted || token == null) {
       if (mounted) setState(() => _isLoading = false);
@@ -100,21 +92,11 @@ class _UpdatePinScreenState extends State<UpdatePinScreen> {
       listener: (context, state) {
         if (state is SettingUpdatePinTokenSuccess) {
           setState(() => _isLoading = false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(state.message),
-              backgroundColor: AppColors.successGreen,
-            ),
-          );
+          TekkoTopNotice.success(context, state.message);
           _handleBack();
         } else if (state is SettingError) {
           setState(() => _isLoading = false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(state.message),
-              backgroundColor: AppColors.dangerRed,
-            ),
-          );
+          TekkoTopNotice.error(context, state.message);
         }
       },
       child: Scaffold(
@@ -138,7 +120,13 @@ class _UpdatePinScreenState extends State<UpdatePinScreen> {
                       child: _PinField(
                         controller: _currentPinController,
                         hint: 'Ingresa tu PIN actual',
+                        errorText: _currentError,
                         visible: _showCurrentPin,
+                        onChanged: () {
+                          if (_currentError != null) {
+                            setState(() => _currentError = null);
+                          }
+                        },
                         onToggleVisible: () => setState(
                           () => _showCurrentPin = !_showCurrentPin,
                         ),
@@ -151,7 +139,13 @@ class _UpdatePinScreenState extends State<UpdatePinScreen> {
                       child: _PinField(
                         controller: _newPinController,
                         hint: 'Escribe el nuevo PIN',
+                        errorText: _newError,
                         visible: _showNewPin,
+                        onChanged: () {
+                          if (_newError != null) {
+                            setState(() => _newError = null);
+                          }
+                        },
                         onToggleVisible: () => setState(
                           () => _showNewPin = !_showNewPin,
                         ),
@@ -163,7 +157,13 @@ class _UpdatePinScreenState extends State<UpdatePinScreen> {
                       child: _PinField(
                         controller: _confirmPinController,
                         hint: 'Repite el nuevo PIN',
+                        errorText: _confirmError,
                         visible: _showConfirmPin,
+                        onChanged: () {
+                          if (_confirmError != null) {
+                            setState(() => _confirmError = null);
+                          }
+                        },
                         onToggleVisible: () => setState(
                           () => _showConfirmPin = !_showConfirmPin,
                         ),
@@ -206,13 +206,17 @@ class _UpdatePinScreenState extends State<UpdatePinScreen> {
 class _PinField extends StatelessWidget {
   final TextEditingController controller;
   final String hint;
+  final String? errorText;
   final bool visible;
+  final VoidCallback onChanged;
   final VoidCallback onToggleVisible;
 
   const _PinField({
     required this.controller,
     required this.hint,
+    this.errorText,
     required this.visible,
+    required this.onChanged,
     required this.onToggleVisible,
   });
 
@@ -222,8 +226,11 @@ class _PinField extends StatelessWidget {
       controller: controller,
       obscureText: !visible,
       maxLength: 8,
+      onChanged: (_) => onChanged(),
       decoration: InputDecoration(
         hintText: hint,
+        errorText: errorText,
+        errorMaxLines: 2,
         counterText: '',
         suffixIcon: IconButton(
           icon: Icon(

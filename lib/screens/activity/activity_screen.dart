@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tekko/components/common/tekko_empty_state.dart';
 import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/components/games/kid_activity_option_card.dart';
 import 'package:tekko/features/api/data/bloc/activity/activity_bloc.dart';
 import 'package:tekko/features/api/data/bloc/task/task_bloc.dart';
@@ -17,6 +18,8 @@ class ActivityScreen extends StatefulWidget {
 }
 
 class _ActivityScreenState extends State<ActivityScreen> {
+  int? _cachedPendingTasks;
+
   @override
   void initState() {
     super.initState();
@@ -30,8 +33,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
       context.read<TaskBloc>().add(TaskGetRequested(token: token));
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se ha logrado obtener tareas')),
+      TekkoTopNotice.warning(
+        context,
+        'No pudimos actualizar las tareas pendientes.',
       );
     }
   }
@@ -48,12 +52,25 @@ class _ActivityScreenState extends State<ActivityScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.brandCream,
-      body: BlocListener<ActivityBloc, ActivityState>(
-        listener: (context, state) {
-          if (state is ActivitySuccess || state is ActivityError) {
-            _getTaskData();
-          }
-        },
+      body: MultiBlocListener(
+        listeners: [
+          BlocListener<ActivityBloc, ActivityState>(
+            listener: (context, state) {
+              if (state is ActivitySuccess) {
+                _getTaskData();
+              }
+            },
+          ),
+          BlocListener<TaskBloc, TaskState>(
+            listener: (context, state) {
+              if (state is TaskGetSuccess) {
+                setState(() => _cachedPendingTasks = state.tasks.pendingTasks);
+              } else if (state is TaskError && _cachedPendingTasks != null) {
+                TekkoTopNotice.warning(context, state.message);
+              }
+            },
+          ),
+        ],
         child: Column(
           children: [
             TekkoHeaderBar(
@@ -65,7 +82,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
             Expanded(
               child: BlocBuilder<TaskBloc, TaskState>(
                 builder: (context, state) {
-                  if (state is TaskLoading) {
+                  if (state is TaskLoading && _cachedPendingTasks == null) {
                     return const Center(
                       child: CircularProgressIndicator(
                         color: AppColors.brandChocolate,
@@ -73,11 +90,11 @@ class _ActivityScreenState extends State<ActivityScreen> {
                     );
                   }
 
-                  if (state is TaskError) {
+                  if (state is TaskError && _cachedPendingTasks == null) {
                     return TekkoEmptyState(
                       icon: Icons.cloud_off_rounded,
                       title: 'No pudimos cargar tus tareas',
-                      message: 'Intenta de nuevo o juega mientras tanto.',
+                      message: state.message,
                       actionLabel: 'Reintentar',
                       onAction: _getTaskData,
                     );
@@ -85,7 +102,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
 
                   final pendingTasks = state is TaskGetSuccess
                       ? state.tasks.pendingTasks
-                      : 0;
+                      : (_cachedPendingTasks ?? 0);
 
                   return ListView(
                     padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),

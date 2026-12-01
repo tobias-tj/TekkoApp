@@ -3,8 +3,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tekko/components/common/tekko_empty_state.dart';
 import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/components/games/kid_math_task_card.dart';
 import 'package:tekko/features/api/data/bloc/task/task_bloc.dart';
+import 'package:tekko/features/api/data/models/get_task_dto.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
 import 'package:tekko/styles/app_colors.dart';
 
@@ -16,6 +18,8 @@ class TasksScreen extends StatefulWidget {
 }
 
 class _TasksScreenState extends State<TasksScreen> {
+  List<Tasks>? _cachedTasks;
+
   @override
   void initState() {
     super.initState();
@@ -29,9 +33,7 @@ class _TasksScreenState extends State<TasksScreen> {
       context.read<TaskBloc>().add(TaskGetRequested(token: token));
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se ha logrado obtener tareas')),
-      );
+      TekkoTopNotice.error(context, 'No pudimos obtener tus tareas.');
     }
   }
 
@@ -49,8 +51,16 @@ class _TasksScreenState extends State<TasksScreen> {
       backgroundColor: AppColors.brandCream,
       body: BlocListener<TaskBloc, TaskState>(
         listener: (context, state) {
-          if (state is TaskUpdateSuccess) {
+          if (state is TaskGetSuccess) {
+            setState(() {
+              _cachedTasks = state.tasks.taskList
+                  .where((task) => task.iscompleted == false)
+                  .toList();
+            });
+          } else if (state is TaskUpdateSuccess) {
             _getTaskData();
+          } else if (state is TaskError && _cachedTasks != null) {
+            TekkoTopNotice.warning(context, state.message);
           }
         },
         child: Column(
@@ -64,7 +74,7 @@ class _TasksScreenState extends State<TasksScreen> {
             Expanded(
               child: BlocBuilder<TaskBloc, TaskState>(
                 builder: (context, state) {
-                  if (state is TaskLoading) {
+                  if (state is TaskLoading && _cachedTasks == null) {
                     return const Center(
                       child: CircularProgressIndicator(
                         color: AppColors.brandChocolate,
@@ -72,21 +82,23 @@ class _TasksScreenState extends State<TasksScreen> {
                     );
                   }
 
-                  if (state is TaskError) {
+                  if (state is TaskError && _cachedTasks == null) {
                     return TekkoEmptyState(
                       icon: Icons.cloud_off_rounded,
-                      title: 'Error al cargar tareas',
-                      message: 'Verifica tu conexión e intenta otra vez.',
+                      title: 'No pudimos cargar tus tareas',
+                      message: state.message,
                       actionLabel: 'Reintentar',
                       onAction: _getTaskData,
                     );
                   }
 
-                  if (state is TaskGetSuccess) {
-                    final tasks = state.tasks.taskList
-                        .where((task) => task.iscompleted == false)
-                        .toList();
+                  final tasks = state is TaskGetSuccess
+                      ? state.tasks.taskList
+                          .where((task) => task.iscompleted == false)
+                          .toList()
+                      : _cachedTasks;
 
+                  if (tasks != null) {
                     if (tasks.isEmpty) {
                       return TekkoEmptyState(
                         lottieAsset: 'assets/animations/dogChill.json',

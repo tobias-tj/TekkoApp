@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
@@ -9,6 +10,7 @@ import 'package:tekko/features/api/domain/usecases/create_activity.dart';
 import 'package:tekko/features/api/domain/usecases/get_activities.dart';
 import 'package:tekko/features/api/domain/usecases/get_activities_by_kid.dart';
 import 'package:tekko/features/api/domain/usecases/update_activity.dart';
+import 'package:tekko/features/core/errors/app_error_mapper.dart';
 
 part 'activity_event.dart';
 part 'activity_state.dart';
@@ -20,13 +22,13 @@ class ActivityBloc extends Bloc<ActivityEvent, ActivityState> {
   final UpdateActivityUseCases updateActivity;
   final FirebaseAnalytics analytics;
 
-  ActivityBloc(
-      {required this.createActivity,
-      required this.getActivities,
-      required this.getActivitiesByKid,
-      required this.updateActivity,
-      required this.analytics})
-      : super(ActivityInitial()) {
+  ActivityBloc({
+    required this.createActivity,
+    required this.getActivities,
+    required this.getActivitiesByKid,
+    required this.updateActivity,
+    required this.analytics,
+  }) : super(ActivityInitial()) {
     on<ActivityRequested>(_onActivityRequested);
     on<ActivitiesLoadRequested>(_onActivitiesLoadRequested);
     on<ActivityLoadKidRequested>(_onActivitiesKidLoadRequested);
@@ -44,7 +46,6 @@ class ActivityBloc extends Bloc<ActivityEvent, ActivityState> {
 
       if (result.containsKey('activityId') &&
           result.containsKey('activityDetailId')) {
-        /// 🔹 Track en Firebase
         await analytics.logEvent(
           name: 'activity_created',
           parameters: {
@@ -53,22 +54,29 @@ class ActivityBloc extends Bloc<ActivityEvent, ActivityState> {
             'timestamp': DateTime.now().toIso8601String(),
           },
         );
-        emit(ActivitySuccess(
-          message: result['message'] as String,
-          activityId: result['activityId'] as int,
-          activityDetailId: result['activityDetailId'] as int,
-        ));
+        emit(
+          ActivitySuccess(
+            message: 'Actividad creada con éxito',
+            activityId: result['activityId'] as int,
+            activityDetailId: result['activityDetailId'] as int,
+          ),
+        );
       } else {
-        emit(ActivityError(
-          message: result['message']?.toString() ?? 'Failed to create activity',
-        ));
+        emit(
+          const ActivityError(
+            message: 'No pudimos crear la actividad. Intenta de nuevo.',
+          ),
+        );
       }
     } catch (e) {
-      emit(ActivityError(
-        message: e.toString().contains('Exception:')
-            ? e.toString().split('Exception:')[1].trim()
-            : 'An unexpected error occurred',
-      ));
+      emit(
+        ActivityError(
+          message: AppErrorMapper.messageFrom(
+            e,
+            fallback: 'No pudimos crear la actividad. Intenta de nuevo.',
+          ),
+        ),
+      );
     }
   }
 
@@ -76,18 +84,26 @@ class ActivityBloc extends Bloc<ActivityEvent, ActivityState> {
     ActivitiesLoadRequested event,
     Emitter<ActivityState> emit,
   ) async {
-    emit(ActivityLoading());
+    if (state is! ActivitiesLoadSuccess) {
+      emit(ActivityLoading());
+    }
 
     try {
       final activities = await getActivities(
-          event.dateFilter, event.token, event.statusFilter);
+        event.dateFilter,
+        event.token,
+        event.statusFilter,
+      );
       emit(ActivitiesLoadSuccess(activities: activities));
     } catch (e) {
-      emit(ActivityError(
-        message: e.toString().contains('Exception:')
-            ? e.toString().split('Exception:')[1].trim()
-            : 'Failed to load activities',
-      ));
+      emit(
+        ActivityError(
+          message: AppErrorMapper.messageFrom(
+            e,
+            fallback: 'No pudimos cargar las actividades.',
+          ),
+        ),
+      );
     }
   }
 
@@ -95,17 +111,23 @@ class ActivityBloc extends Bloc<ActivityEvent, ActivityState> {
     ActivityLoadKidRequested event,
     Emitter<ActivityState> emit,
   ) async {
-    emit(ActivityLoading());
+    if (state is! ActivitiesKidLoadSuccess) {
+      emit(ActivityLoading());
+    }
 
     try {
       final activities =
           await getActivitiesByKid(event.dateFilter, event.token);
       emit(ActivitiesKidLoadSuccess(activities: activities));
     } catch (e) {
-      emit(ActivityError(
-          message: e.toString().contains('Exception:')
-              ? e.toString().split('Exception:')[1].trim()
-              : 'Failed to load activities'));
+      emit(
+        ActivityError(
+          message: AppErrorMapper.messageFrom(
+            e,
+            fallback: 'No pudimos cargar las actividades del día.',
+          ),
+        ),
+      );
     }
   }
 
@@ -113,17 +135,18 @@ class ActivityBloc extends Bloc<ActivityEvent, ActivityState> {
     ActivityUpdateLoadRequested event,
     Emitter<ActivityState> emit,
   ) async {
-    emit(ActivityLoading());
-
     try {
       await updateActivity(event.activityId, event.token);
-      emit(ActivityUpdateSuccess(message: 'Actividad actualizada con éxito'));
+      emit(const ActivityUpdateSuccess(message: '¡Actividad completada!'));
     } catch (e) {
-      emit(ActivityError(
-        message: e.toString().contains('Exception:')
-            ? e.toString().split('Exception:')[1].trim()
-            : 'Error al actualizar la actividad',
-      ));
+      emit(
+        ActivityError(
+          message: AppErrorMapper.messageFrom(
+            e,
+            fallback: 'No pudimos actualizar la actividad.',
+          ),
+        ),
+      );
     }
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/features/api/data/bloc/security_pin/security_pin_bloc.dart';
 import 'package:tekko/features/api/data/models/security_model.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
@@ -20,6 +21,7 @@ class _ParentPinScreenState extends State<ParentPinScreen> {
   bool _isLoading = false;
   bool _isResending = false;
   bool _obscurePin = true;
+  String? _pinError;
 
   @override
   void dispose() {
@@ -31,16 +33,15 @@ class _ParentPinScreenState extends State<ParentPinScreen> {
     if (_isLoading) return;
     final pin = _pinController.text.trim();
     if (pin.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Por favor ingresa tu PIN de acceso'),
-          backgroundColor: AppColors.warningAmber,
-        ),
-      );
+      setState(() => _pinError = 'Ingresa tu PIN de acceso');
       return;
     }
 
-    setState(() => _isLoading = true);
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _pinError = null;
+      _isLoading = true;
+    });
 
     final token = await StorageUtils.getString('token');
     if (!mounted || token == null) {
@@ -66,21 +67,6 @@ class _ParentPinScreenState extends State<ParentPinScreen> {
       context.read<SecurityPinBloc>().add(
             SendSecurityPinRequested(token: token, email: widget.email),
           );
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Enviamos tu PIN al correo registrado'),
-          backgroundColor: AppColors.successGreen,
-        ),
-      );
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No se pudo reenviar el PIN en este momento'),
-          backgroundColor: AppColors.dangerRed,
-        ),
-      );
     } finally {
       await Future.delayed(const Duration(seconds: 4));
       if (mounted) setState(() => _isResending = false);
@@ -95,13 +81,14 @@ class _ParentPinScreenState extends State<ParentPinScreen> {
           setState(() => _isLoading = false);
           context.goNamed('adminHome');
         } else if (state is SecurityPinError) {
-          setState(() => _isLoading = false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(state.message),
-              backgroundColor: AppColors.dangerRed,
-            ),
-          );
+          setState(() {
+            _isLoading = false;
+            _pinError = state.message;
+          });
+        } else if (state is SendPinSecuritySuccess) {
+          TekkoTopNotice.success(context, state.message);
+        } else if (state is SendPinSecurityError) {
+          TekkoTopNotice.error(context, state.message);
         }
       },
       child: Scaffold(
@@ -176,6 +163,11 @@ class _ParentPinScreenState extends State<ParentPinScreen> {
                           controller: _pinController,
                           obscureText: _obscurePin,
                           textAlign: TextAlign.center,
+                          onChanged: (_) {
+                            if (_pinError != null) {
+                              setState(() => _pinError = null);
+                            }
+                          },
                           style: const TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w800,
@@ -184,6 +176,8 @@ class _ParentPinScreenState extends State<ParentPinScreen> {
                           ),
                           decoration: InputDecoration(
                             hintText: '••••',
+                            errorText: _pinError,
+                            errorMaxLines: 2,
                             suffixIcon: IconButton(
                               tooltip: _obscurePin
                                   ? 'Mostrar PIN'

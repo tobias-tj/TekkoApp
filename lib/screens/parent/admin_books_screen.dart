@@ -7,6 +7,7 @@ import 'package:tekko/components/books/parent/filter_niveles_parent.dart';
 import 'package:tekko/components/common/tekko_confirm_dialog.dart';
 import 'package:tekko/components/common/tekko_empty_state.dart';
 import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/features/api/data/bloc/book/book_bloc.dart';
 import 'package:tekko/features/api/data/bloc/experience/experience_bloc.dart';
 import 'package:tekko/features/api/data/models/get_book_dto.dart';
@@ -24,6 +25,8 @@ class _AdminBooksScreenState extends State<AdminBooksScreen> {
   int selectedLevel = 1;
   int currentPage = 1;
   bool isLoadingMore = false;
+  bool _pendingReset = false;
+  String? _loadErrorMessage;
 
   List<Books> paginatedBooks = [];
   bool hasMore = true;
@@ -35,19 +38,28 @@ class _AdminBooksScreenState extends State<AdminBooksScreen> {
     _fetchPaginatedBooks(reset: true);
   }
 
-  Future<void> _fetchPaginatedBooks({bool reset = false}) async {
+  Future<void> _fetchPaginatedBooks({
+    bool reset = false,
+    bool clearCurrent = false,
+  }) async {
     final token = await StorageUtils.getString('token');
     if (!mounted || token == null) return;
 
     if (reset) {
       currentPage = 1;
-      paginatedBooks.clear();
+      _pendingReset = true;
       hasMore = true;
+      if (clearCurrent) {
+        paginatedBooks.clear();
+      }
     }
 
     if (!hasMore) return;
 
-    setState(() => isLoadingMore = true);
+    setState(() {
+      isLoadingMore = true;
+      _loadErrorMessage = null;
+    });
 
     context.read<BookBloc>().add(
           BookGetRequested(
@@ -114,30 +126,57 @@ class _AdminBooksScreenState extends State<AdminBooksScreen> {
               if (state is BookGetSuccess) {
                 setState(() {
                   hasMore = state.booksList.hasMore;
-                  paginatedBooks.addAll(state.booksList.booksListData);
+                  if (_pendingReset) {
+                    paginatedBooks = List.of(state.booksList.booksListData);
+                    _pendingReset = false;
+                  } else {
+                    paginatedBooks.addAll(state.booksList.booksListData);
+                  }
                   isLoadingMore = false;
+                  _loadErrorMessage = null;
                 });
               }
 
-              if (state is BlockBookSuccess ||
-                  state is DeleteBlockBookSuccess) {
+              if (state is BlockBookSuccess) {
+                TekkoTopNotice.success(
+                  context,
+                  'El cuento ahora está oculto en Modo Niño.',
+                );
+                _fetchPaginatedBooks(reset: true);
+              } else if (state is DeleteBlockBookSuccess) {
+                TekkoTopNotice.success(
+                  context,
+                  'El cuento vuelve a estar visible en Modo Niño.',
+                );
                 _fetchPaginatedBooks(reset: true);
               }
 
+              if (state is BookBlockError) {
+                TekkoTopNotice.error(context, state.message);
+              }
+
               if (state is BookError) {
-                setState(() => isLoadingMore = false);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(state.message)),
-                );
+                setState(() {
+                  if (!isLoadingMore) return;
+                  if (!_pendingReset && currentPage > 1) {
+                    currentPage--;
+                  }
+                  _pendingReset = false;
+                  isLoadingMore = false;
+                  _loadErrorMessage = state.message;
+                });
+                if (paginatedBooks.isNotEmpty) {
+                  TekkoTopNotice.warning(context, state.message);
+                } else {
+                  TekkoTopNotice.error(context, state.message);
+                }
               }
             },
           ),
           BlocListener<ExperienceBloc, ExperienceState>(
             listener: (context, state) {
               if (state is ExperienceError) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(state.message)),
-                );
+                TekkoTopNotice.warning(context, state.message);
               }
             },
           ),
@@ -176,7 +215,10 @@ class _AdminBooksScreenState extends State<AdminBooksScreen> {
                               setState(() {
                                 selectedLevel = nivel;
                               });
-                              _fetchPaginatedBooks(reset: true);
+                              _fetchPaginatedBooks(
+                                reset: true,
+                                clearCurrent: true,
+                              );
                             },
                             onLockedTap: () => _showLockedLevelDialog(nivel),
                           );
@@ -193,6 +235,15 @@ class _AdminBooksScreenState extends State<AdminBooksScreen> {
                           ),
                         ),
                       )
+                    else if (paginatedBooks.isEmpty &&
+                        _loadErrorMessage != null)
+                      TekkoEmptyState(
+                        icon: Icons.cloud_off_rounded,
+                        title: 'No pudimos cargar los libros',
+                        message: _loadErrorMessage!,
+                        actionLabel: 'Reintentar',
+                        onAction: () => _fetchPaginatedBooks(reset: true),
+                      )
                     else if (paginatedBooks.isEmpty)
                       TekkoEmptyState(
                         icon: Icons.menu_book_rounded,
@@ -204,7 +255,10 @@ class _AdminBooksScreenState extends State<AdminBooksScreen> {
                         onAction: selectedLevel != 1
                             ? () {
                                 setState(() => selectedLevel = 1);
-                                _fetchPaginatedBooks(reset: true);
+                                _fetchPaginatedBooks(
+                                  reset: true,
+                                  clearCurrent: true,
+                                );
                               }
                             : null,
                       )

@@ -1,9 +1,12 @@
 import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:tekko/features/api/data/models/get_book_dto.dart';
 import 'package:tekko/features/api/data/models/get_book_kid_dto.dart';
 import 'package:tekko/features/core/constants/api_constants.dart';
+import 'package:tekko/features/core/errors/app_error_mapper.dart';
+import 'package:tekko/features/core/errors/app_exception.dart';
 
 class BooksRemoteDatasource {
   final Dio dio;
@@ -25,37 +28,42 @@ class BooksRemoteDatasource {
           'limit': limit,
         },
         options: Options(
-          headers: {
-            'Authorization': 'Bearer $token',
-          },
+          headers: {'Authorization': 'Bearer $token'},
         ),
       );
 
-      if (response.data['success'] == true) {
-        final List<dynamic> list = response.data['data'];
-        final pagination = response.data['pagination'];
+      final body = response.data;
+      if (body is Map && body['success'] == true) {
+        final List<dynamic> list = body['data'] as List<dynamic>;
+        final pagination = body['pagination'] as Map<String, dynamic>;
 
         final books = list.map((book) {
           return Books(
-              libroId: book['libroId'],
-              nivelId: book['nivelId'],
-              titulo: book['titulo'],
-              descripcion: book['descripcion'],
-              totalPaginas: book['totalPaginas'],
-              portada: book['portada'],
-              isVisible: book['isVisible']);
+            libroId: book['libroId'],
+            nivelId: book['nivelId'],
+            titulo: book['titulo'],
+            descripcion: book['descripcion'],
+            totalPaginas: book['totalPaginas'],
+            portada: book['portada'],
+            isVisible: book['isVisible'],
+          );
         }).toList();
 
         return GetBookDto(
           booksListData: books,
-          hasMore: pagination['hasMore'],
+          hasMore: pagination['hasMore'] == true,
         );
-      } else {
-        throw Exception(response.data['message'] ?? 'Error desconocido');
       }
-    } on DioException catch (e) {
-      throw Exception(
-          e.response?.data['message'] ?? 'No se ha logrado obtener los libros');
+
+      throw const AppException(
+        kind: AppErrorKind.service,
+        userMessage: 'No pudimos cargar la lista de libros.',
+      );
+    } catch (e) {
+      throw AppErrorMapper.fromError(
+        e,
+        fallbackMessage: 'No pudimos cargar la lista de libros.',
+      );
     }
   }
 
@@ -64,47 +72,58 @@ class BooksRemoteDatasource {
     required int bookId,
   }) async {
     try {
-      final response = await dio.get(
+      final response = await dio.get<List<int>>(
         '/books/$bookId/pdf',
         options: Options(
           responseType: ResponseType.bytes,
-          headers: {
-            'Authorization': 'Bearer $token',
-          },
+          headers: {'Authorization': 'Bearer $token'},
         ),
       );
 
+      final bytes = response.data;
+      if (bytes == null || bytes.isEmpty) {
+        throw const AppException(
+          kind: AppErrorKind.notFound,
+          userMessage: 'Este cuento no está disponible en este momento.',
+        );
+      }
+
       final dir = await getTemporaryDirectory();
       final file = File('${dir.path}/book_$bookId.pdf');
-
-      await file.writeAsBytes(response.data);
-
+      await file.writeAsBytes(bytes);
       return file;
-    } on DioException catch (e) {
-      throw Exception(
-          e.response?.data['message'] ?? 'Error al obtener el PDF del libro');
+    } catch (e) {
+      throw AppErrorMapper.fromError(
+        e,
+        fallbackMessage: 'No pudimos abrir el cuento. Intenta nuevamente.',
+      );
     }
   }
 
-  Future<bool> createBlockBook(
-      {required String token, required int bookId}) async {
+  Future<bool> createBlockBook({
+    required String token,
+    required int bookId,
+  }) async {
     try {
       final response = await dio.post(
         ApiConstants.blockBookEndpoint,
         data: {'bookId': bookId},
-        options: Options(headers: {
-          'Authorization': 'Bearer $token',
-        }),
+        options: Options(
+          headers: {'Authorization': 'Bearer $token'},
+        ),
       );
 
       if (response.statusCode == 201 || response.statusCode == 200) {
         return true;
-      } else {
-        throw Exception("Error al bloquear libro");
       }
-    } on DioException catch (e) {
-      throw Exception(
-        e.response?.data['message'] ?? 'Error de red al bloquear libro',
+      throw const AppException(
+        kind: AppErrorKind.service,
+        userMessage: 'No pudimos ocultar el libro.',
+      );
+    } catch (e) {
+      throw AppErrorMapper.fromError(
+        e,
+        fallbackMessage: 'No pudimos ocultar el libro. Intenta de nuevo.',
       );
     }
   }
@@ -117,17 +136,22 @@ class BooksRemoteDatasource {
       final response = await dio.post(
         ApiConstants.deleteBlockEndpoint,
         data: {'bookId': bookId},
-        options: Options(headers: {
-          'Authorization': 'Bearer $token',
-        }),
+        options: Options(
+          headers: {'Authorization': 'Bearer $token'},
+        ),
       );
 
-      if (response.statusCode == 200) return true;
-
-      throw Exception("Error al desbloquear libro");
-    } on DioException catch (e) {
-      throw Exception(
-        e.response?.data['message'] ?? 'Error de red al desbloquear libro',
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return true;
+      }
+      throw const AppException(
+        kind: AppErrorKind.service,
+        userMessage: 'No pudimos volver a mostrar el libro.',
+      );
+    } catch (e) {
+      throw AppErrorMapper.fromError(
+        e,
+        fallbackMessage: 'No pudimos mostrar el libro. Intenta de nuevo.',
       );
     }
   }
@@ -147,15 +171,14 @@ class BooksRemoteDatasource {
           'limit': limit,
         },
         options: Options(
-          headers: {
-            'Authorization': 'Bearer $token',
-          },
+          headers: {'Authorization': 'Bearer $token'},
         ),
       );
 
-      if (response.data['success'] == true) {
-        final List<dynamic> list = response.data['data'];
-        final pagination = response.data['pagination'];
+      final body = response.data;
+      if (body is Map && body['success'] == true) {
+        final List<dynamic> list = body['data'] as List<dynamic>;
+        final pagination = body['pagination'] as Map<String, dynamic>;
 
         final books = list.map((book) {
           return BooksKid(
@@ -170,14 +193,19 @@ class BooksRemoteDatasource {
 
         return GetBookKidDto(
           booksListData: books,
-          hasMore: pagination['hasMore'],
+          hasMore: pagination['hasMore'] == true,
         );
-      } else {
-        throw Exception(response.data['message'] ?? 'Error desconocido');
       }
-    } on DioException catch (e) {
-      throw Exception(
-          e.response?.data['message'] ?? 'No se ha logrado obtener los libros');
+
+      throw const AppException(
+        kind: AppErrorKind.service,
+        userMessage: 'No pudimos cargar los cuentos.',
+      );
+    } catch (e) {
+      throw AppErrorMapper.fromError(
+        e,
+        fallbackMessage: 'No pudimos cargar los cuentos.',
+      );
     }
   }
 }

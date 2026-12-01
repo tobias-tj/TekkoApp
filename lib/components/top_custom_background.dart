@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:animate_do/animate_do.dart';
+import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/components/dialog_home.dart';
 import 'package:tekko/components/profile_icon_manager.dart';
 import 'package:tekko/features/api/data/bloc/experience/experience_bloc.dart';
@@ -41,11 +42,13 @@ class _TopCustomBackgroundState extends State<TopCustomBackground> {
   Future<void> _getExperienceData() async {
     try {
       final token = await StorageUtils.getString('token');
-
-      context.read<ExperienceBloc>().add(FetchExperienceEvent(token!));
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: ${e.toString()}')),
+      if (!mounted || token == null) return;
+      context.read<ExperienceBloc>().add(FetchExperienceEvent(token));
+    } catch (_) {
+      if (!mounted) return;
+      TekkoTopNotice.warning(
+        context,
+        'No pudimos cargar tu progreso en este momento.',
       );
     }
   }

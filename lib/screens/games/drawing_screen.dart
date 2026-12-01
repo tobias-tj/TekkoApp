@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:tekko/components/common/tekko_confirm_dialog.dart';
 import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/components/games/drawing_toolbar.dart';
 import 'package:tekko/screens/games/drawing_game.dart';
 
@@ -20,6 +21,7 @@ class DrawingScreen extends StatefulWidget {
 class _DrawingScreenState extends State<DrawingScreen> {
   final DrawingGame _game = DrawingGame();
   Color _selectedColor = DrawingToolbar.palette.first;
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -50,10 +52,20 @@ class _DrawingScreenState extends State<DrawingScreen> {
   }
 
   Future<void> _saveDrawing() async {
-    final imageBytes = await _game.exportImage();
-    if (imageBytes == null) return;
+    if (_isSaving) return;
+    setState(() => _isSaving = true);
 
     try {
+      final imageBytes = await _game.exportImage();
+      if (imageBytes == null) {
+        if (!mounted) return;
+        TekkoTopNotice.warning(
+          context,
+          'Dibuja algo en el lienzo antes de guardar.',
+        );
+        return;
+      }
+
       final tempDir = await getTemporaryDirectory();
       final file = File(
         '${tempDir.path}/dibujo_${DateTime.now().millisecondsSinceEpoch}.png',
@@ -65,14 +77,17 @@ class _DrawingScreenState extends State<DrawingScreen> {
       }
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Dibujo guardado en la galería')),
-      );
+      TekkoTopNotice.success(context, '¡Dibujo guardado en tu galería!');
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se pudo guardar el dibujo')),
+      TekkoTopNotice.error(
+        context,
+        'No se pudo guardar el dibujo. Revisa los permisos de tu galería.',
       );
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
     }
   }
 

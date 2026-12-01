@@ -4,6 +4,7 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:lottie/lottie.dart';
 import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/components/donation/build_info_item.dart';
 import 'package:tekko/features/api/data/bloc/setting/setting_bloc.dart';
 import 'package:tekko/styles/app_colors.dart';
@@ -65,15 +66,11 @@ class _AdminHelpScreenState extends State<AdminHelpScreen> {
             onAdDismissedFullScreenContent: (ad) {
               ad.dispose();
               if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      _userName != null
-                          ? '¡Gracias $_userName! Tekko sigue gratuita gracias a ti.'
-                          : '¡Gracias! Tekko sigue gratuita gracias a tu apoyo.',
-                    ),
-                    backgroundColor: AppColors.successGreen,
-                  ),
+                TekkoTopNotice.success(
+                  context,
+                  _userName != null
+                      ? '¡Gracias $_userName! Tekko sigue gratuita gracias a ti.'
+                      : '¡Gracias! Tekko sigue gratuita gracias a tu apoyo.',
                 );
               }
               _loadInterstitialAd();
@@ -94,10 +91,9 @@ class _AdminHelpScreenState extends State<AdminHelpScreen> {
       _interstitialAd!.show();
       _interstitialAd = null;
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Preparando anuncio, intenta en unos segundos...'),
-        ),
+      TekkoTopNotice.info(
+        context,
+        'Preparando anuncio, intenta en unos segundos.',
       );
       _loadInterstitialAd();
     }

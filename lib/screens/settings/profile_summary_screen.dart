@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/features/api/data/bloc/setting/setting_bloc.dart';
 import 'package:tekko/features/api/data/models/details_profile_dto.dart';
 import 'package:tekko/features/api/data/models/update_profile_dto.dart';
@@ -24,6 +25,10 @@ class _ProfileSummaryScreenState extends State<ProfileSummaryScreen> {
   late final TextEditingController _ageController;
   bool _isEditing = false;
   bool _isLoading = false;
+
+  String? _parentError;
+  String? _childError;
+  String? _ageError;
 
   bool _hasChanges() {
     return _parentNameController.text.trim() != widget.profile.parentName ||
@@ -63,26 +68,20 @@ class _ProfileSummaryScreenState extends State<ProfileSummaryScreen> {
     final childName = _childrenNameController.text.trim();
     final age = int.tryParse(_ageController.text.trim());
 
-    if (parentName.isEmpty || childName.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Completa los nombres antes de guardar'),
-          backgroundColor: AppColors.warningAmber,
-        ),
-      );
+    setState(() {
+      _parentError =
+          parentName.isEmpty ? 'Ingresa el nombre del adulto' : null;
+      _childError = childName.isEmpty ? 'Ingresa el nombre del niño/a' : null;
+      _ageError = (age == null || age < 0 || age > 25)
+          ? 'Ingresa una edad válida (0 a 25)'
+          : null;
+    });
+
+    if (_parentError != null || _childError != null || _ageError != null) {
       return;
     }
 
-    if (age == null || age <= 0 || age > 25) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Ingresa una edad válida'),
-          backgroundColor: AppColors.warningAmber,
-        ),
-      );
-      return;
-    }
-
+    FocusScope.of(context).unfocus();
     setState(() => _isLoading = true);
 
     try {
@@ -96,7 +95,7 @@ class _ProfileSummaryScreenState extends State<ProfileSummaryScreen> {
         token: token,
         nameParent: parentName,
         nameChildren: childName,
-        age: age,
+        age: age!,
       );
 
       context.read<SettingBloc>().add(
@@ -105,12 +104,7 @@ class _ProfileSummaryScreenState extends State<ProfileSummaryScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No se pudieron guardar los cambios'),
-          backgroundColor: AppColors.dangerRed,
-        ),
-      );
+      TekkoTopNotice.error(context, 'No se pudieron guardar los cambios');
     }
   }
 
@@ -128,21 +122,11 @@ class _ProfileSummaryScreenState extends State<ProfileSummaryScreen> {
       listener: (context, state) {
         if (state is SettingUpdateProfileSuccess) {
           setState(() => _isLoading = false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Perfil actualizado con éxito'),
-              backgroundColor: AppColors.successGreen,
-            ),
-          );
+          TekkoTopNotice.success(context, state.message);
           _handleBack();
         } else if (state is SettingError) {
           setState(() => _isLoading = false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('No se pudieron guardar los cambios'),
-              backgroundColor: AppColors.dangerRed,
-            ),
-          );
+          TekkoTopNotice.error(context, state.message);
         }
       },
       child: Scaffold(
@@ -164,7 +148,12 @@ class _ProfileSummaryScreenState extends State<ProfileSummaryScreen> {
                   _isEditing ? Icons.close_rounded : Icons.edit_rounded,
                   color: AppColors.brandOrange,
                 ),
-                onPressed: () => setState(() => _isEditing = !_isEditing),
+                onPressed: () => setState(() {
+                  _isEditing = !_isEditing;
+                  _parentError = null;
+                  _childError = null;
+                  _ageError = null;
+                }),
               ),
             ),
             Expanded(
@@ -189,6 +178,7 @@ class _ProfileSummaryScreenState extends State<ProfileSummaryScreen> {
                       label: 'Nombre del adulto responsable',
                       value: widget.profile.parentName,
                       controller: _parentNameController,
+                      errorText: _parentError,
                       isEditing: _isEditing,
                     ),
                     _ProfileFieldCard(
@@ -196,6 +186,7 @@ class _ProfileSummaryScreenState extends State<ProfileSummaryScreen> {
                       label: 'Nombre del niño/a',
                       value: widget.profile.childName,
                       controller: _childrenNameController,
+                      errorText: _childError,
                       isEditing: _isEditing,
                     ),
                     _ProfileFieldCard(
@@ -203,6 +194,7 @@ class _ProfileSummaryScreenState extends State<ProfileSummaryScreen> {
                       label: 'Edad del niño/a',
                       value: '${widget.profile.age} años',
                       controller: _ageController,
+                      errorText: _ageError,
                       isEditing: _isEditing,
                       isNumber: true,
                     ),
@@ -286,6 +278,7 @@ class _ProfileFieldCard extends StatelessWidget {
   final String label;
   final String value;
   final TextEditingController? controller;
+  final String? errorText;
   final bool isEditing;
   final bool isNumber;
 
@@ -294,6 +287,7 @@ class _ProfileFieldCard extends StatelessWidget {
     required this.label,
     required this.value,
     this.controller,
+    this.errorText,
     required this.isEditing,
     this.isNumber = false,
   });
@@ -339,6 +333,10 @@ class _ProfileFieldCard extends StatelessWidget {
                     controller: controller,
                     keyboardType:
                         isNumber ? TextInputType.number : TextInputType.text,
+                    decoration: InputDecoration(
+                      errorText: errorText,
+                      errorMaxLines: 2,
+                    ),
                   )
                 else
                   Text(

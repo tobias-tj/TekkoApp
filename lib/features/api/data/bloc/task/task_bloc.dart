@@ -1,13 +1,14 @@
 import 'package:bloc/bloc.dart';
+import 'package:equatable/equatable.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:tekko/features/api/data/models/create_task_model.dart';
 import 'package:tekko/features/api/data/models/get_task_dto.dart';
 import 'package:tekko/features/api/data/models/update_task_status_dto.dart';
 import 'package:tekko/features/api/domain/usecases/create_task.dart';
-import 'package:equatable/equatable.dart';
 import 'package:tekko/features/api/domain/usecases/delete_task_by_kid.dart';
 import 'package:tekko/features/api/domain/usecases/get_task_by_kid.dart';
 import 'package:tekko/features/api/domain/usecases/update_status_task.dart';
+import 'package:tekko/features/core/errors/app_error_mapper.dart';
 
 part 'task_event.dart';
 part 'task_state.dart';
@@ -19,13 +20,13 @@ class TaskBloc extends Bloc<TaskEvent, TaskState> {
   final DeleteTaskByKidUseCases deleteTaskByKid;
   final FirebaseAnalytics analytics;
 
-  TaskBloc(
-      {required this.createTask,
-      required this.getTasksByKid,
-      required this.updateStatusTask,
-      required this.deleteTaskByKid,
-      required this.analytics})
-      : super(TaskInitial()) {
+  TaskBloc({
+    required this.createTask,
+    required this.getTasksByKid,
+    required this.updateStatusTask,
+    required this.deleteTaskByKid,
+    required this.analytics,
+  }) : super(TaskInitial()) {
     on<TaskRequested>(_onTaskRequested);
     on<TaskGetRequested>(_onTaskGetRequested);
     on<TaskUpdateRequested>(_onTaskUpdateRequested);
@@ -43,65 +44,92 @@ class TaskBloc extends Bloc<TaskEvent, TaskState> {
       final result = await createTask(event.taskModel);
 
       if (result.containsKey('taskId')) {
-        emit(TaskSuccess(
-            message: result['message'], taskId: result['taskId'] as int));
-        await analytics.logEvent(name: "create_task", parameters: {});
+        emit(
+          TaskSuccess(
+            message: 'Tarea asignada con éxito',
+            taskId: result['taskId'] as int,
+          ),
+        );
+        await analytics.logEvent(name: 'create_task', parameters: {});
       } else {
-        emit(TaskError(
-            message: result['message']?.toString() ?? 'Failed to create task'));
+        emit(
+          const TaskError(
+            message: 'No pudimos crear la tarea. Intenta nuevamente.',
+          ),
+        );
       }
     } catch (e) {
-      emit(TaskError(
-          message: e.toString().contains('Exception:')
-              ? e.toString().split('Exception:')[1].trim()
-              : 'An unexpected error occurred'));
+      emit(
+        TaskError(
+          message: AppErrorMapper.messageFrom(
+            e,
+            fallback: 'No pudimos crear la tarea. Intenta nuevamente.',
+          ),
+        ),
+      );
     }
   }
 
   Future<void> _onTaskGetRequested(
-      TaskGetRequested event, Emitter<TaskState> emit) async {
-    emit(TaskLoading());
+    TaskGetRequested event,
+    Emitter<TaskState> emit,
+  ) async {
+    if (state is! TaskGetSuccess) {
+      emit(TaskLoading());
+    }
 
     try {
       final result = await getTasksByKid(event.token);
       emit(TaskGetSuccess(tasks: result));
     } catch (e) {
-      emit(TaskError(
-          message: e.toString().contains('Exception:')
-              ? e.toString().split('Exception:')[1].trim()
-              : 'Failed to load activities'));
+      emit(
+        TaskError(
+          message: AppErrorMapper.messageFrom(
+            e,
+            fallback: 'No pudimos cargar las tareas.',
+          ),
+        ),
+      );
     }
   }
 
   Future<void> _onTaskUpdateRequested(
-      TaskUpdateRequested event, Emitter<TaskState> emit) async {
-    emit(TaskLoading());
-
+    TaskUpdateRequested event,
+    Emitter<TaskState> emit,
+  ) async {
     try {
       await updateStatusTask(event.updateTaskStatusDto);
-      emit(TaskUpdateSuccess(message: 'Actividad actualizada con éxito'));
+      emit(const TaskUpdateSuccess(message: 'Respuesta registrada'));
     } catch (e) {
-      emit(TaskError(
-        message: e.toString().contains('Exception:')
-            ? e.toString().split('Exception:')[1].trim()
-            : 'Error al actualizar la actividad',
-      ));
+      emit(
+        TaskError(
+          message: AppErrorMapper.messageFrom(
+            e,
+            fallback: 'No pudimos guardar tu respuesta.',
+          ),
+        ),
+      );
     }
   }
 
   Future<void> _onTaskDeleteRequested(
-      TaskDeleteRequested event, Emitter<TaskState> emit) async {
-    emit(TaskLoading());
-
+    TaskDeleteRequested event,
+    Emitter<TaskState> emit,
+  ) async {
     try {
       await deleteTaskByKid(event.token);
-      emit(TaskDeleteSuccess(message: 'Todas las tareas fueron eliminadas'));
+      emit(
+        const TaskDeleteSuccess(message: 'Todas las tareas fueron eliminadas'),
+      );
     } catch (e) {
-      emit(TaskError(
-        message: e.toString().contains('Exception:')
-            ? e.toString().split('Exception:')[1].trim()
-            : 'Error al eliminar la tarea',
-      ));
+      emit(
+        TaskError(
+          message: AppErrorMapper.messageFrom(
+            e,
+            fallback: 'No pudimos eliminar las tareas.',
+          ),
+        ),
+      );
     }
   }
 
@@ -109,17 +137,18 @@ class TaskBloc extends Bloc<TaskEvent, TaskState> {
     TaskGetFromHomeRequested event,
     Emitter<TaskState> emit,
   ) async {
-    emit(TaskLoading());
-
     try {
       final result = await getTasksByKid(event.token);
       emit(TaskGetHomeSuccess(tasks: result));
     } catch (e) {
-      emit(TaskError(
-        message: e.toString().contains('Exception:')
-            ? e.toString().split('Exception:')[1].trim()
-            : 'Failed to load tasks from home',
-      ));
+      emit(
+        TaskError(
+          message: AppErrorMapper.messageFrom(
+            e,
+            fallback: 'No pudimos actualizar las tareas pendientes.',
+          ),
+        ),
+      );
     }
   }
 }

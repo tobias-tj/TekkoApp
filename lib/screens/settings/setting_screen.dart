@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/components/home/kid_avatar_picker_sheet.dart';
 import 'package:tekko/components/profile_icon_manager.dart';
 import 'package:tekko/components/settings/settings_group_card.dart';
 import 'package:tekko/components/settings/settings_profile_header_card.dart';
 import 'package:tekko/features/api/data/bloc/setting/setting_bloc.dart';
+import 'package:tekko/features/api/data/models/details_profile_dto.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
 import 'package:tekko/styles/app_colors.dart';
 
@@ -19,7 +21,7 @@ class SettingScreen extends StatefulWidget {
 
 class _SettingScreenState extends State<SettingScreen> {
   String _selectedIcon = 'assets/images/iconProfile.png';
-  String? _parentEmail;
+  DetailsProfileDto? _cachedProfile;
 
   @override
   void initState() {
@@ -52,9 +54,7 @@ class _SettingScreenState extends State<SettingScreen> {
       context.read<SettingBloc>().add(SettingProfileRequested(token: token));
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se pudieron cargar tus datos')),
-      );
+      TekkoTopNotice.error(context, 'No pudimos cargar tus datos.');
     }
   }
 
@@ -66,8 +66,10 @@ class _SettingScreenState extends State<SettingScreen> {
         listener: (context, state) {
           if (state is SettingProfileSuccess) {
             setState(() {
-              _parentEmail = state.detailsProfileDto.email;
+              _cachedProfile = state.detailsProfileDto;
             });
+          } else if (state is SettingError) {
+            TekkoTopNotice.warning(context, state.message);
           }
         },
         child: Column(
@@ -79,14 +81,15 @@ class _SettingScreenState extends State<SettingScreen> {
             Expanded(
               child: BlocBuilder<SettingBloc, SettingState>(
                 builder: (context, state) {
-                  String childName = 'Mi Perfil';
-                  String subtitle = 'Toca tu foto para cambiar avatar';
+                  final profile = state is SettingProfileSuccess
+                      ? state.detailsProfileDto
+                      : _cachedProfile;
 
-                  if (state is SettingProfileSuccess) {
-                    childName = state.detailsProfileDto.childName;
-                    subtitle = '${state.detailsProfileDto.age} años';
-                    _parentEmail = state.detailsProfileDto.email;
-                  }
+                  final childName = profile?.childName ?? 'Mi Perfil';
+                  final subtitle = profile != null
+                      ? '${profile.age} años'
+                      : 'Toca tu foto para cambiar avatar';
+                  final parentEmail = profile?.email;
 
                   return ListView(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
@@ -96,7 +99,7 @@ class _SettingScreenState extends State<SettingScreen> {
                         primaryName: childName,
                         secondaryLine: subtitle,
                         onChangeAvatar: _changeAvatar,
-                        isLoading: state is SettingLoading,
+                        isLoading: state is SettingLoading && profile == null,
                       ),
                       SettingsGroupCard(
                         title: 'Personalización',
@@ -115,14 +118,14 @@ class _SettingScreenState extends State<SettingScreen> {
                           SettingsActionTile(
                             icon: Icons.lock_person_rounded,
                             title: 'Entrar a Modo Adulto',
-                            subtitle: _parentEmail == null
-                                ? 'Cargando acceso con PIN...'
+                            subtitle: parentEmail == null
+                                ? 'Toca para reintentar cargar el acceso con PIN'
                                 : 'Requiere el PIN de mamá, papá o tutor',
-                            onTap: _parentEmail == null
-                                ? null
+                            onTap: parentEmail == null
+                                ? _getSettingData
                                 : () => context.pushNamed(
                                       'parentModePin',
-                                      extra: _parentEmail,
+                                      extra: parentEmail,
                                     ),
                           ),
                         ],

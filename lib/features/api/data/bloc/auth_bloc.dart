@@ -6,6 +6,7 @@ import 'package:tekko/features/api/domain/usecases/login_google.dart';
 import 'package:tekko/features/api/domain/usecases/login_usecase.dart';
 import 'package:tekko/features/api/domain/usecases/register_google.dart';
 import 'package:tekko/features/api/domain/usecases/register_usecase.dart';
+import 'package:tekko/features/core/errors/app_error_mapper.dart';
 
 part 'auth_event.dart';
 part 'auth_state.dart';
@@ -16,12 +17,12 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final RegisterGoogle registerGoogle;
   final LoginGoogle loginGoogle;
 
-  AuthBloc(
-      {required this.registerUseCase,
-      required this.loginUsecase,
-      required this.registerGoogle,
-      required this.loginGoogle})
-      : super(AuthInitial()) {
+  AuthBloc({
+    required this.registerUseCase,
+    required this.loginUsecase,
+    required this.registerGoogle,
+    required this.loginGoogle,
+  }) : super(AuthInitial()) {
     on<RegisterRequested>(_onRegisterRequested);
     on<LoginRequested>(_onLoginRequested);
     on<RegisterWithGoogleRequested>(_onRegisterWithGoogleRequested);
@@ -35,11 +36,16 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     emit(AuthLoading());
     try {
       final response = await registerUseCase(event.authModel);
-      emit(AuthSuccess(
-        token: response['token'],
-      ));
+      emit(AuthSuccess(token: response['token']));
     } catch (e) {
-      emit(AuthFailure(error: e.toString()));
+      emit(
+        AuthFailure(
+          error: AppErrorMapper.messageFrom(
+            e,
+            fallback: 'No pudimos crear la cuenta. Intenta nuevamente.',
+          ),
+        ),
+      );
     }
   }
 
@@ -50,11 +56,16 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     emit(AuthLoading());
     try {
       final response = await loginUsecase(event.loginModel);
-      emit(AuthSuccess(
-        token: response['token'],
-      ));
+      emit(AuthSuccess(token: response['token']));
     } catch (e) {
-      emit(AuthFailure(error: e.toString()));
+      emit(
+        AuthFailure(
+          error: AppErrorMapper.messageFrom(
+            e,
+            fallback: 'No pudimos iniciar sesión. Revisa tus datos.',
+          ),
+        ),
+      );
     }
   }
 
@@ -65,11 +76,16 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     emit(AuthLoading());
     try {
       final response = await registerGoogle(event.idToken);
-      emit(AuthSuccess(
-        token: response['token'],
-      ));
+      emit(AuthSuccess(token: response['token']));
     } catch (e) {
-      emit(AuthFailure(error: e.toString()));
+      emit(
+        AuthFailure(
+          error: AppErrorMapper.messageFrom(
+            e,
+            fallback: 'No pudimos continuar con Google. Intenta de nuevo.',
+          ),
+        ),
+      );
     }
   }
 
@@ -80,11 +96,16 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     emit(AuthLoading());
     try {
       final response = await loginGoogle(event.idToken);
-      emit(AuthSuccess(
-        token: response['token'],
-      ));
+      emit(AuthSuccess(token: response['token']));
     } catch (e) {
-      emit(AuthFailure(error: e.toString()));
+      emit(
+        AuthFailure(
+          error: AppErrorMapper.messageFrom(
+            e,
+            fallback: 'No pudimos ingresar con Google. Intenta de nuevo.',
+          ),
+        ),
+      );
     }
   }
 }

@@ -5,6 +5,7 @@ import 'package:tekko/features/api/data/models/update_profile_dto.dart';
 import 'package:tekko/features/api/domain/usecases/get_profile_details.dart';
 import 'package:tekko/features/api/domain/usecases/update_pin.dart';
 import 'package:tekko/features/api/domain/usecases/update_profile.dart';
+import 'package:tekko/features/core/errors/app_error_mapper.dart';
 
 part 'setting_event.dart';
 part 'setting_state.dart';
@@ -13,12 +14,13 @@ class SettingBloc extends Bloc<SettingEvent, SettingState> {
   final GetProfileDetailsUseCases getProfileDetails;
   final UpdateProfileUseCases updateProfileDetails;
   final UpdatePinUseCases updatePinDetails;
+  DetailsProfileDto? _cachedProfile;
 
-  SettingBloc(
-      {required this.getProfileDetails,
-      required this.updateProfileDetails,
-      required this.updatePinDetails})
-      : super(SettingInitial()) {
+  SettingBloc({
+    required this.getProfileDetails,
+    required this.updateProfileDetails,
+    required this.updatePinDetails,
+  }) : super(SettingInitial()) {
     on<SettingProfileRequested>(_onSettingProfileRequested);
     on<SettingUpdateProfileRequested>(_onSettingUpdateProfileRequested);
     on<SettingUpdatePinTokenRequested>(_onSettingUpdatePinTokenRequested);
@@ -28,18 +30,27 @@ class SettingBloc extends Bloc<SettingEvent, SettingState> {
     SettingProfileRequested event,
     Emitter<SettingState> emit,
   ) async {
-    emit(SettingLoading());
+    if (_cachedProfile == null) {
+      emit(SettingLoading());
+    }
 
     try {
       final profile = await getProfileDetails(event.token);
-
+      _cachedProfile = profile;
       emit(SettingProfileSuccess(detailsProfileDto: profile));
     } catch (e) {
-      emit(SettingError(
-        message: e.toString().contains('Exception:')
-            ? e.toString().split('Exception:')[1].trim()
-            : 'An unexpected error occurred',
-      ));
+      if (_cachedProfile != null) {
+        emit(SettingProfileSuccess(detailsProfileDto: _cachedProfile!));
+      } else {
+        emit(
+          SettingError(
+            message: AppErrorMapper.messageFrom(
+              e,
+              fallback: 'No pudimos obtener los datos del perfil.',
+            ),
+          ),
+        );
+      }
     }
   }
 
@@ -51,15 +62,20 @@ class SettingBloc extends Bloc<SettingEvent, SettingState> {
 
     try {
       await updateProfileDetails(event.updateProfileDto);
-
-      emit(SettingUpdateProfileSuccess(
-          message: 'Perfil Actualizado Correctamente'));
+      emit(
+        const SettingUpdateProfileSuccess(
+          message: 'Perfil actualizado con éxito',
+        ),
+      );
     } catch (e) {
-      emit(SettingError(
-        message: e.toString().contains('Exception:')
-            ? e.toString().split('Exception:')[1].trim()
-            : 'An unexpected error occurred',
-      ));
+      emit(
+        SettingError(
+          message: AppErrorMapper.messageFrom(
+            e,
+            fallback: 'No pudimos guardar los cambios del perfil.',
+          ),
+        ),
+      );
     }
   }
 
@@ -71,12 +87,20 @@ class SettingBloc extends Bloc<SettingEvent, SettingState> {
 
     try {
       await updatePinDetails(event.token, event.pinToken, event.oldToken);
-      emit(SettingUpdatePinTokenSuccess(
-          message: 'PIN actualizado correctamente'));
+      emit(
+        const SettingUpdatePinTokenSuccess(
+          message: 'PIN actualizado correctamente',
+        ),
+      );
     } catch (e) {
-      emit(SettingError(
-        message: e.toString(), // Ya viene el mensaje directo
-      ));
+      emit(
+        SettingError(
+          message: AppErrorMapper.messageFrom(
+            e,
+            fallback: 'No pudimos actualizar el PIN. Revisa tu PIN actual.',
+          ),
+        ),
+      );
     }
   }
 }

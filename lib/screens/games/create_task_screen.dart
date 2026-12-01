@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:tekko/components/admin/tasks/math_board_inputs_card.dart';
 import 'package:tekko/components/admin/tasks/math_operation_selector.dart';
 import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/features/api/data/bloc/task/task_bloc.dart';
 import 'package:tekko/features/api/data/models/create_task_model.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
@@ -19,6 +20,7 @@ class CreateTaskScreen extends StatefulWidget {
 class _CreateTaskScreenState extends State<CreateTaskScreen> {
   String _selectedOperation = 'suma';
   bool _isSaving = false;
+  String? _formError;
   final TextEditingController _firstController = TextEditingController();
   final TextEditingController _secondController = TextEditingController();
   final TextEditingController _answerController = TextEditingController();
@@ -57,12 +59,9 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
     if (_firstController.text.trim().isEmpty ||
         _secondController.text.trim().isEmpty ||
         _answerController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Por favor completa todos los campos'),
-          backgroundColor: AppColors.warningAmber,
-        ),
-      );
+      setState(() {
+        _formError = 'Completa los dos números y la respuesta correcta.';
+      });
       return;
     }
 
@@ -71,26 +70,23 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
     final answer = int.tryParse(_answerController.text.trim());
 
     if (number1 == null || number2 == null || answer == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Ingresa únicamente números enteros válidos'),
-          backgroundColor: AppColors.warningAmber,
-        ),
-      );
+      setState(() {
+        _formError = 'Ingresa únicamente números enteros válidos.';
+      });
       return;
     }
 
     if (_selectedOperation == 'division' && number2 == 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No se puede dividir por cero'),
-          backgroundColor: AppColors.dangerRed,
-        ),
-      );
+      setState(() {
+        _formError = 'No se puede dividir entre cero.';
+      });
       return;
     }
 
-    setState(() => _isSaving = true);
+    setState(() {
+      _formError = null;
+      _isSaving = true;
+    });
 
     try {
       final token = await StorageUtils.getString('token');
@@ -111,12 +107,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _isSaving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No se pudo guardar la tarea'),
-          backgroundColor: AppColors.dangerRed,
-        ),
-      );
+      TekkoTopNotice.error(context, 'No se pudo guardar la tarea.');
     }
   }
 
@@ -140,21 +131,11 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
           _answerController.clear();
           setState(() => _isSaving = false);
 
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Tarea guardada exitosamente'),
-              backgroundColor: AppColors.successGreen,
-            ),
-          );
+          TekkoTopNotice.success(context, '¡Tarea guardada con éxito!');
           _handleBack();
         } else if (state is TaskError) {
           setState(() => _isSaving = false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(state.message),
-              backgroundColor: AppColors.dangerRed,
-            ),
-          );
+          TekkoTopNotice.error(context, state.message);
         }
       },
       child: Scaffold(
@@ -178,21 +159,64 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                       answerController: _answerController,
                       selectedOperation: _selectedOperation,
                       suggestedAnswer: suggestedAnswer,
-                      onChanged: () => setState(() {}),
+                      onChanged: () => setState(() => _formError = null),
                       onUseSuggestedAnswer: suggestedAnswer == null
                           ? null
                           : () {
                               setState(() {
+                                _formError = null;
                                 _answerController.text =
                                     suggestedAnswer.toString();
                               });
                             },
                     ),
+                    if (_formError != null) ...[
+                      const SizedBox(height: 12),
+                      Semantics(
+                        liveRegion: true,
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.dangerBg,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: AppColors.dangerRed.withValues(alpha: 0.35),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.error_outline_rounded,
+                                size: 18,
+                                color: AppColors.dangerRed,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _formError!,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.dangerRed,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     MathOperationSelector(
                       selectedOperation: _selectedOperation,
-                      onSelected: (op) =>
-                          setState(() => _selectedOperation = op),
+                      onSelected: (op) => setState(() {
+                        _selectedOperation = op;
+                        _formError = null;
+                      }),
                     ),
                     const SizedBox(height: 22),
                     SafeArea(

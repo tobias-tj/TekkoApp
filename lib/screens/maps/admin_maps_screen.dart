@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:tekko/components/common/tekko_empty_state.dart';
 import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/components/maps/map_destination_selector.dart';
 import 'package:tekko/components/maps/map_preview_card.dart';
 import 'package:tekko/components/maps/qr_share_preview_sheet.dart';
@@ -28,6 +29,8 @@ class AdminMapsScreen extends StatefulWidget {
 class _AdminMapsScreenState extends State<AdminMapsScreen> {
   final MapController _mapController = MapController();
   String _selectedType = 'Hogar';
+  List<GetMapsDto>? _cachedMaps;
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -42,9 +45,7 @@ class _AdminMapsScreenState extends State<AdminMapsScreen> {
       context.read<MapBloc>().add(MapGetRequested(token: token));
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se pudieron cargar los mapas')),
-      );
+      TekkoTopNotice.error(context, 'No pudimos cargar las ubicaciones.');
     }
   }
 
@@ -77,6 +78,7 @@ class _AdminMapsScreenState extends State<AdminMapsScreen> {
   }
 
   Future<void> _createOrUpdateLocation(GetMapsDto? existing) async {
+    if (_isSaving) return;
     try {
       final initialPos = await _resolveInitialPosition(existing);
       if (!mounted) return;
@@ -90,6 +92,8 @@ class _AdminMapsScreenState extends State<AdminMapsScreen> {
 
       final token = await StorageUtils.getString('token');
       if (!mounted || token == null) return;
+
+      setState(() => _isSaving = true);
 
       if (existing == null) {
         final newMap = CreateMapDto(
@@ -117,11 +121,10 @@ class _AdminMapsScreenState extends State<AdminMapsScreen> {
       }
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Activa los permisos de ubicación para continuar'),
-          backgroundColor: AppColors.warningAmber,
-        ),
+      setState(() => _isSaving = false);
+      TekkoTopNotice.warning(
+        context,
+        'Activa los permisos de ubicación para elegir un punto en el mapa.',
       );
     }
   }
@@ -151,20 +154,26 @@ class _AdminMapsScreenState extends State<AdminMapsScreen> {
       backgroundColor: AppColors.brandCream,
       body: BlocListener<MapBloc, MapState>(
         listener: (context, state) {
-          if (state is MapCreateInfoSuccess) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: AppColors.successGreen,
-              ),
-            );
+          if (state is MapGetInfoSuccess) {
+            setState(() {
+              _cachedMaps = state.getMapInfo;
+              _isSaving = false;
+            });
+          } else if (state is MapCreateInfoSuccess) {
+            setState(() => _isSaving = false);
+            TekkoTopNotice.success(context, state.message);
+            _getMapsData();
           } else if (state is MapUpdateInfoSuccess) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: AppColors.successGreen,
-              ),
-            );
+            setState(() => _isSaving = false);
+            TekkoTopNotice.success(context, state.message);
+            _getMapsData();
+          } else if (state is MapError) {
+            setState(() => _isSaving = false);
+            if (_cachedMaps != null) {
+              TekkoTopNotice.warning(context, state.message);
+            } else {
+              TekkoTopNotice.error(context, state.message);
+            }
           }
         },
         child: Column(
@@ -176,15 +185,16 @@ class _AdminMapsScreenState extends State<AdminMapsScreen> {
             Expanded(
               child: BlocBuilder<MapBloc, MapState>(
                 builder: (context, state) {
-                  final configuredTypes = state is MapGetInfoSuccess
-                      ? state.getMapInfo.map((m) => m.typeMap).toSet()
-                      : <String>{};
+                  final maps = state is MapGetInfoSuccess
+                      ? state.getMapInfo
+                      : _cachedMaps;
+                  final configuredTypes =
+                      maps?.map((m) => m.typeMap).toSet() ?? <String>{};
 
                   GetMapsDto? activeMap;
-                  if (state is MapGetInfoSuccess) {
-                    final matches = state.getMapInfo
-                        .where((m) => m.typeMap == _selectedType)
-                        .toList();
+                  if (maps != null) {
+                    final matches =
+                        maps.where((m) => m.typeMap == _selectedType).toList();
                     if (matches.isNotEmpty) {
                       activeMap = matches.first;
                     }
@@ -199,7 +209,7 @@ class _AdminMapsScreenState extends State<AdminMapsScreen> {
                             setState(() => _selectedType = type),
                       ),
                       Expanded(
-                        child: _buildMapContent(state, activeMap),
+                        child: _buildMapContent(state, maps, activeMap),
                       ),
                       if (activeMap != null)
                         Padding(
@@ -208,8 +218,9 @@ class _AdminMapsScreenState extends State<AdminMapsScreen> {
                             children: [
                               Expanded(
                                 child: OutlinedButton.icon(
-                                  onPressed: () =>
-                                      _createOrUpdateLocation(activeMap),
+                                  onPressed: _isSaving
+                                      ? null
+                                      : () => _createOrUpdateLocation(activeMap),
                                   icon: const Icon(
                                     Icons.edit_location_alt_rounded,
                                     size: 18,
@@ -243,24 +254,28 @@ class _AdminMapsScreenState extends State<AdminMapsScreen> {
     );
   }
 
-  Widget _buildMapContent(MapState state, GetMapsDto? activeMap) {
-    if (state is MapLoading) {
+  Widget _buildMapContent(
+    MapState state,
+    List<GetMapsDto>? maps,
+    GetMapsDto? activeMap,
+  ) {
+    if (state is MapLoading && maps == null) {
       return const Center(
         child: CircularProgressIndicator(color: AppColors.brandChocolate),
       );
     }
 
-    if (state is MapError) {
+    if (state is MapError && maps == null) {
       return TekkoEmptyState(
         icon: Icons.cloud_off_rounded,
-        title: 'Error cargando ubicaciones',
-        message: 'Revisa tu conexión e intenta de nuevo.',
+        title: 'No pudimos cargar las ubicaciones',
+        message: state.message,
         actionLabel: 'Reintentar',
         onAction: _getMapsData,
       );
     }
 
-    if (state is MapGetInfoSuccess && activeMap == null) {
+    if (maps != null && activeMap == null) {
       return TekkoEmptyState(
         icon: Icons.add_location_alt_rounded,
         title: '«$_selectedType» sin ubicación',

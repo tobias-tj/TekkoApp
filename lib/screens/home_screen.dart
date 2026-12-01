@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:tekko/components/common/tekko_confirm_dialog.dart';
+import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/components/home/kid_category_card.dart';
 import 'package:tekko/components/home/kid_home_header.dart';
 import 'package:tekko/components/home/kid_quick_actions_banner.dart';
@@ -46,8 +47,9 @@ class _HomePageState extends State<HomePage> {
       context.read<TaskBloc>().add(TaskGetFromHomeRequested(token: token));
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se ha logrado obtener tareas')),
+      TekkoTopNotice.warning(
+        context,
+        'No pudimos actualizar el resumen de tareas.',
       );
     }
   }
@@ -62,8 +64,9 @@ class _HomePageState extends State<HomePage> {
           .add(ActivityLoadKidRequested(dateFilter: dateFilter, token: token));
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se pudieron cargar las actividades')),
+      TekkoTopNotice.warning(
+        context,
+        'No pudimos cargar las actividades de hoy.',
       );
     }
   }
