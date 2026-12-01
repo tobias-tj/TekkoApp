@@ -4,6 +4,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:tekko/components/common/tekko_empty_state.dart';
 import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/common/tekko_kid_scenery_background.dart';
 import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/components/maps/map_destination_selector.dart';
 import 'package:tekko/components/maps/map_preview_card.dart';
@@ -53,42 +54,45 @@ class _MapsScreenState extends State<MapsScreen> {
             TekkoTopNotice.warning(context, state.message);
           }
         },
-        child: Column(
-          children: [
-            const TekkoHeaderBar(
-              title: 'Mis Lugares',
-              subtitle: 'Tus lugares familiares importantes',
-            ),
-            Expanded(
-              child: BlocBuilder<MapBloc, MapState>(
-                builder: (context, state) {
-                  final maps = state is MapGetInfoSuccess
-                      ? state.getMapInfo
-                      : _cachedMaps;
-                  final configuredTypes =
-                      maps?.map((m) => m.typeMap).toSet() ?? <String>{};
-
-                  return Column(
-                    children: [
-                      MapDestinationSelector(
-                        selectedType: _selectedType,
-                        configuredTypes: configuredTypes,
-                        onSelected: (type) {
-                          setState(() => _selectedType = type);
-                        },
-                      ),
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child: _buildMapArea(state, maps),
-                        ),
-                      ),
-                    ],
-                  );
-                },
+        child: TekkoKidSceneryBackground(
+          child: Column(
+            children: [
+              const TekkoHeaderBar(
+                title: 'Mis Lugares',
+                subtitle: 'Tus lugares familiares importantes',
+                showMascotBadge: true,
               ),
-            ),
-          ],
+              Expanded(
+                child: BlocBuilder<MapBloc, MapState>(
+                  builder: (context, state) {
+                    final maps = state is MapGetInfoSuccess
+                        ? state.getMapInfo
+                        : _cachedMaps;
+                    final configuredTypes =
+                        maps?.map((m) => m.typeMap).toSet() ?? <String>{};
+
+                    return Column(
+                      children: [
+                        MapDestinationSelector(
+                          selectedType: _selectedType,
+                          configuredTypes: configuredTypes,
+                          onSelected: (type) {
+                            setState(() => _selectedType = type);
+                          },
+                        ),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 16),
+                            child: _buildMapArea(state, maps),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

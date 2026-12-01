@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:tekko/components/common/tekko_confirm_dialog.dart';
+import 'package:tekko/components/common/tekko_kid_scenery_background.dart';
 import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/components/home/kid_category_card.dart';
 import 'package:tekko/components/home/kid_home_header.dart';
@@ -161,95 +162,107 @@ class _HomePageState extends State<HomePage> {
             },
           ),
         ],
-        child: Column(
-          children: [
-            const KidHomeHeader(),
-            Expanded(
-              child: BlocBuilder<ExperienceBloc, ExperienceState>(
-                builder: (context, state) {
-                  final levelCurrent = state is ExperienceLoaded
-                      ? state.experience.level
-                      : 1;
+        child: TekkoKidSceneryBackground(
+          child: Column(
+            children: [
+              const KidHomeHeader(),
+              Expanded(
+                child: BlocBuilder<ExperienceBloc, ExperienceState>(
+                  builder: (context, state) {
+                    final levelCurrent = state is ExperienceLoaded
+                        ? state.experience.level
+                        : 1;
 
-                  return CustomScrollView(
-                    slivers: [
-                      SliverToBoxAdapter(
-                        child: KidQuickActionsBanner(
-                          pendingCount: totalPending,
-                          onCommunicateTap: () =>
-                              context.push('/word-screen/1/Frases'),
-                          onTodayActivityTap: () => context.push('/activity'),
+                    return CustomScrollView(
+                      slivers: [
+                        SliverToBoxAdapter(
+                          child: KidQuickActionsBanner(
+                            pendingCount: totalPending,
+                            onCommunicateTap: () =>
+                                context.push('/word-screen/1/Frases'),
+                            onTodayActivityTap: () => context.push('/activity'),
+                          ),
                         ),
-                      ),
-                      const SliverToBoxAdapter(
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(18, 4, 18, 10),
-                          child: Text(
-                            'Pictogramas para comunicar',
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.textPrimary,
+                        const SliverToBoxAdapter(
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(18, 2, 18, 10),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.pets_rounded,
+                                  size: 18,
+                                  color: AppColors.brandChocolate,
+                                ),
+                                SizedBox(width: 7),
+                                Text(
+                                  'Pictogramas para comunicar',
+                                  style: TextStyle(
+                                    fontSize: 17.5,
+                                    fontWeight: FontWeight.w900,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
-                      ),
-                      if (state is ExperienceLoading)
-                        const SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: Center(
-                            child: CircularProgressIndicator(
-                              color: AppColors.brandChocolate,
+                        if (state is ExperienceLoading)
+                          const SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: Center(
+                              child: CircularProgressIndicator(
+                                color: AppColors.brandChocolate,
+                              ),
                             ),
-                          ),
-                        )
-                      else
-                        SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-                          sliver: SliverGrid(
-                            gridDelegate:
-                                SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: crossAxisCount,
-                              childAspectRatio: 1.18,
-                              mainAxisSpacing: 12,
-                              crossAxisSpacing: 12,
-                            ),
-                            delegate: SliverChildBuilderDelegate(
-                              (context, index) {
-                                final item = _items[index];
-                                final isLocked = levelCurrent < item.level;
-                                final cleanTitle = item.title
-                                    .replaceAll('\n', ' ')
-                                    .replaceAll(RegExp(r'\s+'), ' ')
-                                    .trim();
+                          )
+                        else
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 22),
+                            sliver: SliverGrid(
+                              gridDelegate:
+                                  SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: crossAxisCount,
+                                childAspectRatio: 1.04,
+                                mainAxisSpacing: 14,
+                                crossAxisSpacing: 14,
+                              ),
+                              delegate: SliverChildBuilderDelegate(
+                                (context, index) {
+                                  final item = _items[index];
+                                  final isLocked = levelCurrent < item.level;
+                                  final cleanTitle = item.title
+                                      .replaceAll('\n', ' ')
+                                      .replaceAll(RegExp(r'\s+'), ' ')
+                                      .trim();
 
-                                return KidCategoryCard(
-                                  id: item.id,
-                                  imagePath: item.imagePath,
-                                  title: item.title,
-                                  requiredLevel: item.level,
-                                  isLocked: isLocked,
-                                  onTap: () {
-                                    if (isLocked) {
-                                      _handleLockedCategoryTap(item);
-                                    } else {
-                                      context.push(
-                                        '/word-screen/${item.id}/${Uri.encodeComponent(cleanTitle)}',
-                                      );
-                                    }
-                                  },
-                                );
-                              },
-                              childCount: _items.length,
+                                  return KidCategoryCard(
+                                    id: item.id,
+                                    imagePath: item.imagePath,
+                                    title: item.title,
+                                    requiredLevel: item.level,
+                                    isLocked: isLocked,
+                                    onTap: () {
+                                      if (isLocked) {
+                                        _handleLockedCategoryTap(item);
+                                      } else {
+                                        context.push(
+                                          '/word-screen/${item.id}/${Uri.encodeComponent(cleanTitle)}',
+                                        );
+                                      }
+                                    },
+                                  );
+                                },
+                                childCount: _items.length,
+                              ),
                             ),
                           ),
-                        ),
-                    ],
-                  );
-                },
+                      ],
+                    );
+                  },
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -46,25 +46,41 @@ class _KidWeekStripCardState extends State<KidWeekStripCard> {
     final today = DateTime.now();
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      margin: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
       decoration: BoxDecoration(
-        color: AppColors.surfaceWarm,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.borderSoft),
+        color: const Color(0xFFFFFBF5),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFFE7C294), width: 1.8),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0xFFE0B27B),
+            offset: Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 4),
-            child: Text(
-              'Esta semana',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary,
-              ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.wb_sunny_rounded,
+                  size: 18,
+                  color: Color(0xFFF5A623),
+                ),
+                SizedBox(width: 6),
+                Text(
+                  'Días de esta semana',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 10),
@@ -78,7 +94,7 @@ class _KidWeekStripCardState extends State<KidWeekStripCard> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 2),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(16),
                     onTap: () {
                       setState(() {
                         _selectedDate = date;
@@ -89,17 +105,35 @@ class _KidWeekStripCardState extends State<KidWeekStripCard> {
                       duration: const Duration(milliseconds: 180),
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       decoration: BoxDecoration(
+                        gradient: isSelected
+                            ? const LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Color(0xFFFFDE82),
+                                  Color(0xFFF6A935),
+                                ],
+                              )
+                            : null,
                         color: isSelected
-                            ? AppColors.brandChocolate
+                            ? null
                             : (isToday
-                                ? AppColors.brandOrange.withValues(alpha: 0.3)
+                                ? const Color(0xFFFFF0D4)
                                 : Colors.transparent),
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(16),
                         border: isToday && !isSelected
                             ? Border.all(
-                                color: AppColors.brandChocolateSoft,
-                                width: 1.4,
+                                color: const Color(0xFFE8B065),
+                                width: 1.5,
                               )
+                            : null,
+                        boxShadow: isSelected
+                            ? const [
+                                BoxShadow(
+                                  color: Color(0xFFC97B12),
+                                  offset: Offset(0, 3),
+                                ),
+                              ]
                             : null,
                       ),
                       child: Column(
@@ -109,21 +143,19 @@ class _KidWeekStripCardState extends State<KidWeekStripCard> {
                             dayLabel,
                             style: TextStyle(
                               fontSize: 11,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w800,
                               color: isSelected
-                                  ? AppColors.brandOrange
+                                  ? AppColors.brandChocolate
                                   : AppColors.textSecondary,
                             ),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             '${date.day}',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: isSelected
-                                  ? Colors.white
-                                  : AppColors.textPrimary,
+                            style: const TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.brandChocolate,
                             ),
                           ),
                         ],

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/common/tekko_kid_scenery_background.dart';
 import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/components/home/kid_avatar_picker_sheet.dart';
 import 'package:tekko/components/profile_icon_manager.dart';
@@ -72,70 +73,73 @@ class _SettingScreenState extends State<SettingScreen> {
             TekkoTopNotice.warning(context, state.message);
           }
         },
-        child: Column(
-          children: [
-            const TekkoHeaderBar(
-              title: 'Mis Ajustes',
-              subtitle: 'Personaliza tu avatar y modo familiar',
-            ),
-            Expanded(
-              child: BlocBuilder<SettingBloc, SettingState>(
-                builder: (context, state) {
-                  final profile = state is SettingProfileSuccess
-                      ? state.detailsProfileDto
-                      : _cachedProfile;
-
-                  final childName = profile?.childName ?? 'Mi Perfil';
-                  final subtitle = profile != null
-                      ? '${profile.age} años'
-                      : 'Toca tu foto para cambiar avatar';
-                  final parentEmail = profile?.email;
-
-                  return ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                    children: [
-                      SettingsProfileHeaderCard(
-                        avatarAsset: _selectedIcon,
-                        primaryName: childName,
-                        secondaryLine: subtitle,
-                        onChangeAvatar: _changeAvatar,
-                        isLoading: state is SettingLoading && profile == null,
-                      ),
-                      SettingsGroupCard(
-                        title: 'Personalización',
-                        children: [
-                          SettingsActionTile(
-                            icon: Icons.face_retouching_natural_rounded,
-                            title: 'Cambiar avatar',
-                            subtitle: 'Elige el personaje que te acompaña',
-                            onTap: _changeAvatar,
-                          ),
-                        ],
-                      ),
-                      SettingsGroupCard(
-                        title: 'Familia',
-                        children: [
-                          SettingsActionTile(
-                            icon: Icons.lock_person_rounded,
-                            title: 'Entrar a Modo Adulto',
-                            subtitle: parentEmail == null
-                                ? 'Toca para reintentar cargar el acceso con PIN'
-                                : 'Requiere el PIN de mamá, papá o tutor',
-                            onTap: parentEmail == null
-                                ? _getSettingData
-                                : () => context.pushNamed(
-                                      'parentModePin',
-                                      extra: parentEmail,
-                                    ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  );
-                },
+        child: TekkoKidSceneryBackground(
+          child: Column(
+            children: [
+              const TekkoHeaderBar(
+                title: 'Mis Ajustes',
+                subtitle: 'Personaliza tu compañero y modo familiar',
+                showMascotBadge: true,
               ),
-            ),
-          ],
+              Expanded(
+                child: BlocBuilder<SettingBloc, SettingState>(
+                  builder: (context, state) {
+                    final profile = state is SettingProfileSuccess
+                        ? state.detailsProfileDto
+                        : _cachedProfile;
+
+                    final childName = profile?.childName ?? 'Mi Perfil';
+                    final subtitle = profile != null
+                        ? '${profile.age} años · Explorador Tekko'
+                        : 'Toca tu foto para elegir compañero';
+                    final parentEmail = profile?.email;
+
+                    return ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 26),
+                      children: [
+                        SettingsProfileHeaderCard(
+                          avatarAsset: _selectedIcon,
+                          primaryName: childName,
+                          secondaryLine: subtitle,
+                          onChangeAvatar: _changeAvatar,
+                          isLoading: state is SettingLoading && profile == null,
+                        ),
+                        SettingsGroupCard(
+                          title: 'Personalización',
+                          children: [
+                            SettingsActionTile(
+                              icon: Icons.face_retouching_natural_rounded,
+                              title: 'Cambiar compañero',
+                              subtitle: 'Elige el personaje que te acompaña',
+                              onTap: _changeAvatar,
+                            ),
+                          ],
+                        ),
+                        SettingsGroupCard(
+                          title: 'Familia',
+                          children: [
+                            SettingsActionTile(
+                              icon: Icons.lock_person_rounded,
+                              title: 'Entrar a Modo Adulto',
+                              subtitle: parentEmail == null
+                                  ? 'Toca para reintentar cargar el acceso con PIN'
+                                  : 'Requiere el PIN de mamá, papá o tutor',
+                              onTap: parentEmail == null
+                                  ? _getSettingData
+                                  : () => context.pushNamed(
+                                        'parentModePin',
+                                        extra: parentEmail,
+                                      ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

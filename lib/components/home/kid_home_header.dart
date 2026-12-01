@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tekko/components/home/kid_avatar_picker_sheet.dart';
+import 'package:tekko/components/home/kid_experience_capsule.dart';
 import 'package:tekko/components/profile_icon_manager.dart';
 import 'package:tekko/features/api/data/bloc/experience/experience_bloc.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
@@ -51,13 +52,6 @@ class _KidHomeHeaderState extends State<KidHomeHeader> {
     context.read<ExperienceBloc>().add(FetchExperienceEvent(token));
   }
 
-  double _calculateProgressFactor(int exp, int expNextLevel) {
-    if (expNextLevel <= 0) return 1.0;
-    final total = exp + expNextLevel;
-    if (total <= 0) return 0.0;
-    return (exp / total).clamp(0.0, 1.0);
-  }
-
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<ExperienceBloc, ExperienceState>(
@@ -65,37 +59,23 @@ class _KidHomeHeaderState extends State<KidHomeHeader> {
         int currentLevel = 1;
         int currentExp = 0;
         int expNextLevel = 40;
-        double progressFactor = 0.0;
 
         if (state is ExperienceLoaded) {
           currentLevel = state.experience.level;
           currentExp = state.experience.exp;
           expNextLevel = state.experience.expNextlevel;
-          progressFactor = _calculateProgressFactor(currentExp, expNextLevel);
         }
 
-        return Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: AppColors.brandChocolate,
-            borderRadius: const BorderRadius.only(
-              bottomLeft: Radius.circular(24),
-              bottomRight: Radius.circular(24),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.brandChocolate.withValues(alpha: 0.14),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
+        return CustomPaint(
+          painter: _KidHomeWavePainter(),
           child: SafeArea(
             bottom: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
+                  // Medallón táctil de avatar infantil
                   Semantics(
                     button: true,
                     label: 'Cambiar avatar',
@@ -103,21 +83,27 @@ class _KidHomeHeaderState extends State<KidHomeHeader> {
                       message: 'Cambiar avatar',
                       child: InkWell(
                         onTap: _openAvatarSelector,
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(20),
                         child: Stack(
                           clipBehavior: Clip.none,
                           children: [
                             Container(
-                              width: 50,
-                              height: 50,
-                              padding: const EdgeInsets.all(4),
+                              width: 56,
+                              height: 56,
+                              padding: const EdgeInsets.all(5),
                               decoration: BoxDecoration(
-                                color: AppColors.surfaceWarm,
-                                borderRadius: BorderRadius.circular(16),
+                                color: const Color(0xFFFFFBF5),
+                                borderRadius: BorderRadius.circular(20),
                                 border: Border.all(
-                                  color: AppColors.brandOrange,
-                                  width: 2,
+                                  color: const Color(0xFFFFCA7A),
+                                  width: 2.5,
                                 ),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Color(0xFF3A1A05),
+                                    offset: Offset(0, 3),
+                                  ),
+                                ],
                               ),
                               child: Image.asset(
                                 _selectedIcon,
@@ -128,14 +114,23 @@ class _KidHomeHeaderState extends State<KidHomeHeader> {
                               right: -4,
                               bottom: -4,
                               child: Container(
-                                width: 20,
-                                height: 20,
-                                decoration: const BoxDecoration(
-                                  color: AppColors.brandOrange,
+                                width: 22,
+                                height: 22,
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [
+                                      Color(0xFFFFDF85),
+                                      Color(0xFFF5A623),
+                                    ],
+                                  ),
                                   shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: AppColors.brandChocolate,
+                                    width: 1.5,
+                                  ),
                                 ),
                                 child: const Icon(
-                                  Icons.edit_rounded,
+                                  Icons.auto_awesome_rounded,
                                   size: 12,
                                   color: AppColors.brandChocolate,
                                 ),
@@ -146,90 +141,53 @@ class _KidHomeHeaderState extends State<KidHomeHeader> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 10),
+                  // Cápsula tierna de nivel y estrellitas XP
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          children: [
-                            Text(
-                              'Nivel $currentLevel',
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.brandOrange.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Image.asset(
-                                    'assets/images/iconStar.png',
-                                    width: 15,
-                                    height: 15,
-                                    fit: BoxFit.contain,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    '$currentExp XP',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.brandOrange,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: LinearProgressIndicator(
-                            value: progressFactor,
-                            minHeight: 9,
-                            backgroundColor: Colors.white.withValues(alpha: 0.22),
-                            valueColor: const AlwaysStoppedAnimation<Color>(
-                              AppColors.brandOrange,
-                            ),
-                          ),
-                        ),
-                      ],
+                    child: KidExperienceCapsule(
+                      level: currentLevel,
+                      currentExp: currentExp,
+                      expNextLevel: expNextLevel,
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
+                  // Botón coral acolchado a Favoritos
                   Semantics(
                     button: true,
                     label: 'Ir a Favoritos',
                     child: Tooltip(
                       message: 'Favoritos',
-                      child: IconButton(
-                        onPressed: () => context.go('/favorites'),
-                        style: IconButton.styleFrom(
-                          backgroundColor:
-                              AppColors.brandOrange.withValues(alpha: 0.2),
-                          minimumSize: const Size(48, 48),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () => context.go('/favorites'),
+                          borderRadius: BorderRadius.circular(18),
+                          child: Container(
+                            width: 50,
+                            height: 50,
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Color(0xFFFF866E),
+                                  Color(0xFFEC5A42),
+                                ],
+                              ),
+                              borderRadius: BorderRadius.circular(18),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0xFFB53724),
+                                  offset: Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.favorite_rounded,
+                              color: Colors.white,
+                              size: 25,
+                            ),
                           ),
-                        ),
-                        icon: const Icon(
-                          Icons.favorite_rounded,
-                          color: AppColors.brandOrange,
-                          size: 24,
                         ),
                       ),
                     ),
@@ -242,4 +200,74 @@ class _KidHomeHeaderState extends State<KidHomeHeader> {
       },
     );
   }
+}
+
+class _KidHomeWavePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    final shadowPath = _buildWavePath(w, h, yOffset: 5);
+    canvas.drawPath(
+      shadowPath,
+      Paint()
+        ..color = AppColors.brandChocolate.withValues(alpha: 0.16)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+    );
+
+    final ribbonPath = _buildWavePath(w, h, yOffset: 5);
+    canvas.drawPath(
+      ribbonPath,
+      Paint()
+        ..shader = const LinearGradient(
+          colors: [
+            Color(0xFFF5A623),
+            Color(0xFFFFBF78),
+            Color(0xFFF06449),
+          ],
+        ).createShader(Rect.fromLTWH(0, 0, w, h)),
+    );
+
+    final mainPath = _buildWavePath(w, h);
+    canvas.drawPath(
+      mainPath,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color(0xFF6E3711),
+            AppColors.brandChocolate,
+          ],
+        ).createShader(Rect.fromLTWH(0, 0, w, h)),
+    );
+
+    canvas.save();
+    canvas.clipPath(mainPath);
+    final glowPaint = Paint()
+      ..color = AppColors.brandOrange.withValues(alpha: 0.10);
+    canvas.drawCircle(Offset(w * 0.86, h * 0.16), w * 0.24, glowPaint);
+    canvas.drawCircle(Offset(w * 0.12, h * 0.28), w * 0.16, glowPaint);
+    canvas.restore();
+  }
+
+  Path _buildWavePath(double w, double h, {double yOffset = 0}) {
+    final curveTop = h - 15 + yOffset;
+    final path = Path()..lineTo(0, curveTop);
+    path.cubicTo(
+      w * 0.28,
+      h + 5 + yOffset,
+      w * 0.68,
+      h - 22 + yOffset,
+      w,
+      curveTop + 2,
+    );
+    path.lineTo(w, 0);
+    path.close();
+    return path;
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

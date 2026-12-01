@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tekko/components/common/tekko_empty_state.dart';
 import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/common/tekko_kid_scenery_background.dart';
 import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/components/games/kid_math_task_card.dart';
 import 'package:tekko/features/api/data/bloc/task/task_bloc.dart';
@@ -63,72 +64,74 @@ class _TasksScreenState extends State<TasksScreen> {
             TekkoTopNotice.warning(context, state.message);
           }
         },
-        child: Column(
-          children: [
-            TekkoHeaderBar(
-              title: 'Tareas por Completar',
-              subtitle: 'Resuelve y suma experiencia',
-              showBack: true,
-              onBack: _handleBack,
-            ),
-            Expanded(
-              child: BlocBuilder<TaskBloc, TaskState>(
-                builder: (context, state) {
-                  if (state is TaskLoading && _cachedTasks == null) {
-                    return const Center(
-                      child: CircularProgressIndicator(
-                        color: AppColors.brandChocolate,
-                      ),
-                    );
-                  }
-
-                  if (state is TaskError && _cachedTasks == null) {
-                    return TekkoEmptyState(
-                      icon: Icons.cloud_off_rounded,
-                      title: 'No pudimos cargar tus tareas',
-                      message: state.message,
-                      actionLabel: 'Reintentar',
-                      onAction: _getTaskData,
-                    );
-                  }
-
-                  final tasks = state is TaskGetSuccess
-                      ? state.tasks.taskList
-                          .where((task) => task.iscompleted == false)
-                          .toList()
-                      : _cachedTasks;
-
-                  if (tasks != null) {
-                    if (tasks.isEmpty) {
-                      return TekkoEmptyState(
-                        lottieAsset: 'assets/animations/dogChill.json',
-                        title: '¡Completaste todas tus tareas!',
-                        message:
-                            'Buen trabajo. Puedes volver a elegir otro juego o explorar cuentos.',
-                        actionLabel: 'Volver a Actividades',
-                        onAction: _handleBack,
+        child: TekkoKidSceneryBackground(
+          child: Column(
+            children: [
+              TekkoHeaderBar(
+                title: 'Retos Matemáticos',
+                subtitle: 'Resuelve y suma estrellitas XP',
+                showBack: true,
+                onBack: _handleBack,
+              ),
+              Expanded(
+                child: BlocBuilder<TaskBloc, TaskState>(
+                  builder: (context, state) {
+                    if (state is TaskLoading && _cachedTasks == null) {
+                      return const Center(
+                        child: CircularProgressIndicator(
+                          color: AppColors.brandChocolate,
+                        ),
                       );
                     }
 
-                    return ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
-                      itemCount: tasks.length,
-                      itemBuilder: (context, index) {
-                        final task = tasks[index];
-                        return KidMathTaskCard(
-                          task: task,
-                          onTap: () =>
-                              context.pushNamed('answerTask', extra: task),
-                        );
-                      },
-                    );
-                  }
+                    if (state is TaskError && _cachedTasks == null) {
+                      return TekkoEmptyState(
+                        lottieAsset: 'assets/animations/dogChill.json',
+                        title: 'No pudimos cargar tus tareas',
+                        message: state.message,
+                        actionLabel: 'Reintentar',
+                        onAction: _getTaskData,
+                      );
+                    }
 
-                  return const SizedBox.shrink();
-                },
+                    final tasks = state is TaskGetSuccess
+                        ? state.tasks.taskList
+                            .where((task) => task.iscompleted == false)
+                            .toList()
+                        : _cachedTasks;
+
+                    if (tasks != null) {
+                      if (tasks.isEmpty) {
+                        return TekkoEmptyState(
+                          lottieAsset: 'assets/animations/dogChill.json',
+                          title: '¡Completaste todas tus tareas!',
+                          message:
+                              '¡Muy bien hecho! Puedes elegir otro juego o explorar tus cuentos.',
+                          actionLabel: 'Volver a Juegos',
+                          onAction: _handleBack,
+                        );
+                      }
+
+                      return ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 26),
+                        itemCount: tasks.length,
+                        itemBuilder: (context, index) {
+                          final task = tasks[index];
+                          return KidMathTaskCard(
+                            task: task,
+                            onTap: () =>
+                                context.pushNamed('answerTask', extra: task),
+                          );
+                        },
+                      );
+                    }
+
+                    return const SizedBox.shrink();
+                  },
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

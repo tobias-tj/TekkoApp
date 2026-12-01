@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:tekko/components/agend_list.dart';
 import 'package:tekko/components/calendar/kid_week_strip_card.dart';
 import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/common/tekko_kid_scenery_background.dart';
 import 'package:tekko/styles/app_colors.dart';
 
 class CalendarScreen extends StatefulWidget {
@@ -30,18 +31,21 @@ class _CalendarScreenState extends State<CalendarScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.brandCream,
-      body: Column(
-        children: [
-          const TekkoHeaderBar(
-            title: 'Mi Agenda',
-            subtitle: 'Actividades para compartir hoy',
-          ),
-          KidWeekStripCard(
-            initialDate: _selectedDate,
-            onDateSelected: _handleDateChanged,
-          ),
-          AgendList(selectedDate: _selectedDate),
-        ],
+      body: TekkoKidSceneryBackground(
+        child: Column(
+          children: [
+            const TekkoHeaderBar(
+              title: 'Mi Agenda',
+              subtitle: 'Aventuras y rutinas para hoy',
+              showMascotBadge: true,
+            ),
+            KidWeekStripCard(
+              initialDate: _selectedDate,
+              onDateSelected: _handleDateChanged,
+            ),
+            AgendList(selectedDate: _selectedDate),
+          ],
+        ),
       ),
     );
   }

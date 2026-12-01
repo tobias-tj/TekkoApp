@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tekko/components/home/kid_experience_capsule.dart';
 import 'package:tekko/styles/app_colors.dart';
 
 class AdultProgressSummaryCard extends StatelessWidget {
@@ -19,113 +20,101 @@ class AdultProgressSummaryCard extends StatelessWidget {
     required this.onAssignTap,
   });
 
-  double get _progress {
-    if (nextLevelExp <= 0) return 1.0;
-    final total = currentExp + nextLevelExp;
-    if (total <= 0) return 0.0;
-    return (currentExp / total).clamp(0.0, 1.0);
-  }
-
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 10),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surfaceWarm,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.borderSoft, width: 1.4),
-        boxShadow: [
+        color: const Color(0xFFFFFBF5),
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: const Color(0xFFE7C294), width: 1.8),
+        boxShadow: const [
           BoxShadow(
-            color: AppColors.brandChocolate.withValues(alpha: 0.06),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+            color: Color(0xFFE0B27B),
+            offset: Offset(0, 4.5),
           ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.brandOrange.withValues(alpha: 0.35),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            'Nivel $level',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            '$currentExp XP acumulados',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: LinearProgressIndicator(
-                        value: _progress,
-                        minHeight: 8,
-                        backgroundColor: AppColors.surfaceMuted,
-                        valueColor: const AlwaysStoppedAnimation<Color>(
-                          AppColors.brandChocolate,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF6A340F), AppColors.brandChocolate],
               ),
-              const SizedBox(width: 14),
-              ElevatedButton.icon(
-                onPressed: onAssignTap,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.brandChocolate,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(0, 48),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: KidExperienceCapsule(
+                    level: level,
+                    currentExp: currentExp,
+                    expNextLevel: nextLevelExp,
                   ),
                 ),
-                icon: const Icon(Icons.add_rounded, size: 20),
-                label: const Text('Asignar'),
-              ),
-            ],
+                const SizedBox(width: 10),
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: onAssignTap,
+                    borderRadius: BorderRadius.circular(16),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 14,
+                      ),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xFFFF866E), Color(0xFFEC5A42)],
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0xFFB53724),
+                            offset: Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.add_circle_rounded,
+                            size: 19,
+                            color: Colors.white,
+                          ),
+                          SizedBox(width: 6),
+                          Text(
+                            'Asignar',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
                 child: _MiniStatPill(
                   icon: Icons.pending_actions_rounded,
-                  label: 'Pendientes',
+                  label: 'Pendientes hoy',
                   value: pendingToday,
                   accent: AppColors.warningAmber,
                   bg: AppColors.warningBg,
@@ -170,7 +159,7 @@ class _MiniStatPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         children: [
@@ -182,8 +171,8 @@ class _MiniStatPill extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
               ),
             ),
@@ -192,7 +181,7 @@ class _MiniStatPill extends StatelessWidget {
             '$value',
             style: TextStyle(
               fontSize: 16,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w900,
               color: accent,
             ),
           ),

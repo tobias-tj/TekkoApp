@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:tekko/styles/app_colors.dart';
 
-class KidActivityOptionCard extends StatelessWidget {
+class KidActivityOptionCard extends StatefulWidget {
   final String title;
   final String subtitle;
   final String imageAsset;
   final int badgeCount;
+  final Color haloColor;
+  final Color borderColor;
+  final Color lipColor;
   final VoidCallback onTap;
 
   const KidActivityOptionCard({
@@ -14,114 +17,146 @@ class KidActivityOptionCard extends StatelessWidget {
     required this.subtitle,
     required this.imageAsset,
     this.badgeCount = 0,
+    this.haloColor = const Color(0xFFFFEAC0),
+    this.borderColor = const Color(0xFFE7BA6B),
+    this.lipColor = const Color(0xFFD29B40),
     required this.onTap,
   });
 
   @override
+  State<KidActivityOptionCard> createState() => _KidActivityOptionCardState();
+}
+
+class _KidActivityOptionCardState extends State<KidActivityOptionCard> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
+    final yOffset = _pressed ? 2.5 : 0.0;
+    final lip = _pressed ? 2.0 : 4.5;
+
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Material(
-        color: AppColors.surfaceWarm,
-        borderRadius: BorderRadius.circular(22),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(22),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: AppColors.borderSoft, width: 1.4),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.brandChocolate.withValues(alpha: 0.06),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
+      padding: const EdgeInsets.only(bottom: 16),
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapUp: (_) => setState(() => _pressed = false),
+        onTapCancel: () => setState(() => _pressed = false),
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 100),
+          transform: Matrix4.translationValues(0, yOffset, 0),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFFBF5),
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: widget.borderColor, width: 1.8),
+            boxShadow: [
+              BoxShadow(
+                color: widget.lipColor,
+                offset: Offset(0, lip),
+              ),
+              BoxShadow(
+                color: AppColors.brandChocolate.withValues(alpha: 0.08),
+                blurRadius: 10,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 68,
+                height: 68,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: widget.haloColor,
+                  borderRadius: BorderRadius.circular(20),
                 ),
-              ],
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppColors.brandOrange.withValues(alpha: 0.25),
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Image.asset(
-                    imageAsset,
-                    fit: BoxFit.contain,
-                  ),
+                child: Image.asset(
+                  widget.imageAsset,
+                  fit: BoxFit.contain,
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            widget.title,
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        if (widget.badgeCount > 0) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFFFF866E), Color(0xFFEC5A42)],
+                              ),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                             child: Text(
-                              title,
+                              '${widget.badgeCount} nuevas',
                               style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.textPrimary,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white,
                               ),
                             ),
                           ),
-                          if (badgeCount > 0) ...[
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.brandChocolate,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                '$badgeCount pendientes',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          ],
                         ],
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      widget.subtitle,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        height: 1.3,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 10),
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: const BoxDecoration(
-                    color: AppColors.brandChocolate,
-                    shape: BoxShape.circle,
+              ),
+              const SizedBox(width: 10),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFFFFDE82), Color(0xFFF6A935)],
                   ),
-                  child: const Icon(
-                    Icons.play_arrow_rounded,
-                    color: AppColors.brandOrange,
-                    size: 26,
-                  ),
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Color(0xFFC97B12),
+                      offset: Offset(0, 3),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+                child: const Icon(
+                  Icons.play_arrow_rounded,
+                  color: AppColors.brandChocolate,
+                  size: 28,
+                ),
+              ),
+            ],
           ),
         ),
       ),

@@ -3,6 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tekko/components/common/tekko_bottom_nav_bar.dart';
 import 'package:tekko/components/common/tekko_empty_state.dart';
+import 'package:tekko/components/common/tekko_kid_scenery_background.dart';
+import 'package:tekko/components/home/kid_category_card.dart';
+import 'package:tekko/components/home/kid_experience_capsule.dart';
 import 'package:tekko/components/maps/map_destination_selector.dart';
 import 'package:tekko/components/words/pictogram_word_card.dart';
 import 'package:tekko/features/services/favorites_services.dart';
@@ -163,6 +166,61 @@ void main() {
       await tester.tap(find.text('Trabajo Mamá'));
       await tester.pump();
       expect(selected, 'Trabajo Mamá');
+    });
+
+    testWidgets(
+        'KidExperienceCapsule muestra nivel, estrellitas XP y mensaje tierno de avance',
+        (tester) async {
+      await tester.pumpWidget(
+        _wrapWithTheme(
+          const TekkoKidSceneryBackground(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: KidExperienceCapsule(
+                level: 2,
+                currentExp: 25,
+                expNextLevel: 15,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Nivel 2'), findsOneWidget);
+      expect(find.text('25 XP'), findsOneWidget);
+      expect(
+        find.text('Faltan 15 estrellitas para Nivel 3'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('KidCategoryCard muestra insignia táctil cuando está bloqueada',
+        (tester) async {
+      var tapped = false;
+
+      await tester.pumpWidget(
+        _wrapWithTheme(
+          SizedBox(
+            width: 180,
+            height: 180,
+            child: KidCategoryCard(
+              id: 3,
+              imagePath: 'assets/images/iconProfile.png',
+              title: 'Emociones',
+              requiredLevel: 4,
+              isLocked: true,
+              onTap: () => tapped = true,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Emociones'), findsOneWidget);
+      expect(find.text('Niv. 4'), findsOneWidget);
+
+      await tester.tap(find.text('Emociones'));
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(tapped, isTrue);
     });
   });
 }

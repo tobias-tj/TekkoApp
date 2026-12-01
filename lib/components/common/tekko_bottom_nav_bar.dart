@@ -32,22 +32,23 @@ class TekkoBottomNavBar extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surfaceWarm,
+        color: const Color(0xFFFFFBF5),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         border: const Border(
-          top: BorderSide(color: AppColors.borderSoft, width: 1),
+          top: BorderSide(color: Color(0xFFE8C496), width: 2),
         ),
         boxShadow: [
           BoxShadow(
-            color: AppColors.brandChocolate.withValues(alpha: 0.08),
-            blurRadius: 12,
-            offset: const Offset(0, -3),
+            color: AppColors.brandChocolate.withValues(alpha: 0.10),
+            blurRadius: 14,
+            offset: const Offset(0, -4),
           ),
         ],
       ),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
           child: Row(
             children: List.generate(destinations.length, (index) {
               final item = destinations[index];
@@ -59,24 +60,40 @@ class TekkoBottomNavBar extends StatelessWidget {
                   selected: isSelected,
                   label: item.label,
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(18),
                     onTap: () {
                       if (!isSelected) {
                         onRouteSelected(item.route);
                       }
                     },
                     child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
+                      duration: const Duration(milliseconds: 220),
                       curve: Curves.easeOutCubic,
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
                       padding: const EdgeInsets.symmetric(
-                        vertical: 8,
+                        vertical: 7,
                         horizontal: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: isSelected
-                            ? AppColors.brandChocolate
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(16),
+                        gradient: isSelected
+                            ? const LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Color(0xFF6E3711),
+                                  AppColors.brandChocolate,
+                                ],
+                              )
+                            : null,
+                        borderRadius: BorderRadius.circular(18),
+                        boxShadow: isSelected
+                            ? const [
+                                BoxShadow(
+                                  color: Color(0xFF391904),
+                                  offset: Offset(0, 3),
+                                ),
+                              ]
+                            : null,
                       ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -85,7 +102,7 @@ class TekkoBottomNavBar extends StatelessWidget {
                             item.icon,
                             size: 22,
                             color: isSelected
-                                ? AppColors.brandOrange
+                                ? const Color(0xFFFFD88A)
                                 : AppColors.textSecondary,
                           ),
                           const SizedBox(height: 3),
@@ -97,8 +114,8 @@ class TekkoBottomNavBar extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: isSelected
-                                  ? FontWeight.w700
-                                  : FontWeight.w600,
+                                  ? FontWeight.w800
+                                  : FontWeight.w700,
                               color: isSelected
                                   ? Colors.white
                                   : AppColors.textSecondary,

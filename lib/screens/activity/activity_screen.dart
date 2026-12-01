@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lottie/lottie.dart';
 import 'package:tekko/components/common/tekko_empty_state.dart';
 import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/common/tekko_kid_scenery_background.dart';
 import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/components/games/kid_activity_option_card.dart';
 import 'package:tekko/features/api/data/bloc/activity/activity_bloc.dart';
@@ -71,67 +73,138 @@ class _ActivityScreenState extends State<ActivityScreen> {
             },
           ),
         ],
-        child: Column(
-          children: [
-            TekkoHeaderBar(
-              title: 'Actividades y Juegos',
-              subtitle: 'Aprende y diviértete con Tekko',
-              showBack: true,
-              onBack: _handleBack,
-            ),
-            Expanded(
-              child: BlocBuilder<TaskBloc, TaskState>(
-                builder: (context, state) {
-                  if (state is TaskLoading && _cachedPendingTasks == null) {
-                    return const Center(
-                      child: CircularProgressIndicator(
-                        color: AppColors.brandChocolate,
-                      ),
-                    );
-                  }
-
-                  if (state is TaskError && _cachedPendingTasks == null) {
-                    return TekkoEmptyState(
-                      icon: Icons.cloud_off_rounded,
-                      title: 'No pudimos cargar tus tareas',
-                      message: state.message,
-                      actionLabel: 'Reintentar',
-                      onAction: _getTaskData,
-                    );
-                  }
-
-                  final pendingTasks = state is TaskGetSuccess
-                      ? state.tasks.pendingTasks
-                      : (_cachedPendingTasks ?? 0);
-
-                  return ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
-                    children: [
-                      KidActivityOptionCard(
-                        title: 'Tareas Matemáticas',
-                        subtitle: 'Resuelve sumas y retos para ganar XP',
-                        imageAsset: 'assets/images/activities/numberIcon.png',
-                        badgeCount: pendingTasks,
-                        onTap: () => context.push('/tasks'),
-                      ),
-                      KidActivityOptionCard(
-                        title: 'Dibujo Libre',
-                        subtitle: 'Pinta con tus colores favoritos y guarda tu obra',
-                        imageAsset: 'assets/images/activities/paintIcon.png',
-                        onTap: () => context.push('/drawing'),
-                      ),
-                      KidActivityOptionCard(
-                        title: 'Juego de Memoria',
-                        subtitle: 'Encuentra las parejas de emojis iguales',
-                        imageAsset: 'assets/images/activities/readIcon.png',
-                        onTap: () => context.push('/memory'),
-                      ),
-                    ],
-                  );
-                },
+        child: TekkoKidSceneryBackground(
+          child: Column(
+            children: [
+              TekkoHeaderBar(
+                title: 'Rincón de Juegos',
+                subtitle: 'Aprende, pinta y gana estrellitas',
+                showBack: true,
+                onBack: _handleBack,
               ),
-            ),
-          ],
+              Expanded(
+                child: BlocBuilder<TaskBloc, TaskState>(
+                  builder: (context, state) {
+                    if (state is TaskLoading && _cachedPendingTasks == null) {
+                      return const Center(
+                        child: CircularProgressIndicator(
+                          color: AppColors.brandChocolate,
+                        ),
+                      );
+                    }
+
+                    if (state is TaskError && _cachedPendingTasks == null) {
+                      return TekkoEmptyState(
+                        lottieAsset: 'assets/animations/dogChill.json',
+                        title: 'No pudimos cargar tus tareas',
+                        message: state.message,
+                        actionLabel: 'Reintentar',
+                        onAction: _getTaskData,
+                      );
+                    }
+
+                    final pendingTasks = state is TaskGetSuccess
+                        ? state.tasks.pendingTasks
+                        : (_cachedPendingTasks ?? 0);
+
+                    return ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 26),
+                      children: [
+                        // Banner tierno con Tekko animando a jugar
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 16),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFFBF5),
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(
+                              color: const Color(0xFFE7C294),
+                              width: 1.8,
+                            ),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0xFFE0B27B),
+                                offset: Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            children: [
+                              Lottie.asset(
+                                'assets/animations/happyDogIntro.json',
+                                width: 68,
+                                height: 68,
+                                repeat: true,
+                              ),
+                              const SizedBox(width: 10),
+                              const Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '¡Elige tu aventura favorita!',
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w900,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                    SizedBox(height: 3),
+                                    Text(
+                                      'Cada reto suma estrellitas para abrir nuevos cuentos y palabras.',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        height: 1.25,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        KidActivityOptionCard(
+                          title: 'Tareas Matemáticas',
+                          subtitle:
+                              'Resuelve números divertidos para sumar +XP',
+                          imageAsset: 'assets/images/activities/numberIcon.png',
+                          badgeCount: pendingTasks,
+                          haloColor: const Color(0xFFFFEAC0),
+                          borderColor: const Color(0xFFE7BA6B),
+                          lipColor: const Color(0xFFD29B40),
+                          onTap: () => context.push('/tasks'),
+                        ),
+                        KidActivityOptionCard(
+                          title: 'Dibujo Libre',
+                          subtitle:
+                              'Pinta con tus colores favoritos y guarda tu obra',
+                          imageAsset: 'assets/images/activities/paintIcon.png',
+                          haloColor: const Color(0xFFFFDFD6),
+                          borderColor: const Color(0xFFEEA996),
+                          lipColor: const Color(0xFFD9826B),
+                          onTap: () => context.push('/drawing'),
+                        ),
+                        KidActivityOptionCard(
+                          title: 'Juego de Memoria',
+                          subtitle: 'Encuentra las parejas iguales con Tekko',
+                          imageAsset: 'assets/images/activities/readIcon.png',
+                          haloColor: const Color(0xFFDFF4E4),
+                          borderColor: const Color(0xFF9CD1AA),
+                          lipColor: const Color(0xFF73B485),
+                          onTap: () => context.push('/memory'),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

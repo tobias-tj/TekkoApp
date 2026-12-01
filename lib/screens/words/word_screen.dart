@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tekko/components/common/tekko_empty_state.dart';
 import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/common/tekko_kid_scenery_background.dart';
 import 'package:tekko/components/words/pictogram_word_card.dart';
 import 'package:tekko/data/list_item_word.dart';
 import 'package:tekko/features/services/favorites_services.dart';
@@ -60,42 +61,65 @@ class _WordScreenState extends State<WordScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.brandCream,
-      body: Column(
-        children: [
-          TekkoHeaderBar(
-            title: widget.textTitle,
-            subtitle: 'Toca una tarjeta para escucharla',
-            showBack: true,
-            trailing: IconButton(
-              tooltip: 'Ver favoritos',
-              onPressed: () => context.go('/favorites'),
-              style: IconButton.styleFrom(
-                backgroundColor: Colors.white.withValues(alpha: 0.14),
-                minimumSize: const Size(44, 44),
-              ),
-              icon: const Icon(
-                Icons.favorite_rounded,
-                color: AppColors.brandOrange,
+      body: TekkoKidSceneryBackground(
+        child: Column(
+          children: [
+            TekkoHeaderBar(
+              title: widget.textTitle,
+              subtitle: 'Toca una tarjeta para escuchar su voz',
+              showBack: true,
+              trailing: Tooltip(
+                message: 'Ver favoritos',
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () => context.go('/favorites'),
+                    borderRadius: BorderRadius.circular(16),
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xFFFF866E), Color(0xFFEC5A42)],
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0xFFB53724),
+                            offset: Offset(0, 2.5),
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.favorite_rounded,
+                        color: Colors.white,
+                        size: 22,
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
-          Expanded(
-            child: _filteredItems.isEmpty
-                ? TekkoEmptyState(
-                    icon: Icons.record_voice_over_rounded,
-                    title: 'Sin pictogramas en esta categoría',
-                    message: 'Vuelve al inicio para explorar otras palabras.',
-                    actionLabel: 'Volver al Inicio',
-                    onAction: () => context.go('/home'),
-                  )
-                : GridView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: crossAxisCount,
-                      childAspectRatio: 0.96,
-                      mainAxisSpacing: 12,
-                      crossAxisSpacing: 12,
-                    ),
+            Expanded(
+              child: _filteredItems.isEmpty
+                  ? TekkoEmptyState(
+                      lottieAsset: 'assets/animations/dogChill.json',
+                      title: 'Sin pictogramas en esta categoría',
+                      message:
+                          'Vuelve al inicio para explorar otras palabras divertidas.',
+                      actionLabel: 'Volver al Inicio',
+                      onAction: () => context.go('/home'),
+                    )
+                  : GridView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 26),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: crossAxisCount,
+                        childAspectRatio: 0.94,
+                        mainAxisSpacing: 14,
+                        crossAxisSpacing: 14,
+                      ),
                     itemCount: _filteredItems.length,
                     itemBuilder: (context, index) {
                       final item = _filteredItems[index];
@@ -122,8 +146,9 @@ class _WordScreenState extends State<WordScreen> {
                       );
                     },
                   ),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }

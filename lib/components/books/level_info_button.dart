@@ -1,6 +1,6 @@
-import 'package:animate_do/animate_do.dart';
 import 'package:flutter/material.dart';
-import 'package:hugeicons/hugeicons.dart';
+import 'package:lottie/lottie.dart';
+import 'package:tekko/components/account/tekko_tactile_button.dart';
 import 'package:tekko/styles/app_colors.dart';
 
 class LevelInfoButton extends StatelessWidget {
@@ -13,104 +13,120 @@ class LevelInfoButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => _showLevelInfoModal(context),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: AppColors.chocolateDark.withValues(alpha: 0.95),
-          borderRadius: BorderRadius.circular(30),
-        ),
-        child: Row(
-          children: [
-            // const HugeIcon(
-            //   icon: HugeIcons.strokeRoundedInformationDiamond,
-            //   size: 18,
-            //   color: Colors.white,
-            // ),
-            Image.asset("assets/images/importantText.png",
-                width: 35, height: 35),
-            const SizedBox(width: 8),
-            Text(
-              btnTitle,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
+    return Semantics(
+      button: true,
+      label: 'Cómo subir de nivel. Actual: $btnTitle',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _showLevelInfoModal(context),
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFFFFE188), Color(0xFFF5A623)],
               ),
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0xFFBF740B),
+                  offset: Offset(0, 3),
+                ),
+              ],
             ),
-          ],
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Image.asset(
+                  'assets/images/iconStar.png',
+                  width: 18,
+                  height: 18,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  btnTitle,
+                  style: const TextStyle(
+                    color: AppColors.brandChocolate,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                const Icon(
+                  Icons.help_rounded,
+                  size: 15,
+                  color: AppColors.brandChocolate,
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
   void _showLevelInfoModal(BuildContext context) {
-    showDialog(
+    showDialog<void>(
       context: context,
-      builder: (context) {
+      builder: (dialogContext) {
         return Dialog(
           backgroundColor: Colors.transparent,
-          child: FadeInDown(
-            child: Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: AppColors.cardBackgroundSoft,
-                borderRadius: BorderRadius.circular(22),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const HugeIcon(
-                    size: 50,
-                    icon: HugeIcons.strokeRoundedAward01,
-                    color: AppColors.chocolateNewDark,
+          elevation: 0,
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 380),
+            padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFFBF5),
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(color: const Color(0xFFE7C294), width: 2),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0xFFD9A86F),
+                  offset: Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Lottie.asset(
+                  'assets/animations/starWining.json',
+                  width: 110,
+                  height: 110,
+                  repeat: true,
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  '¿Cómo consigo más cuentos?',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.textPrimary,
                   ),
-                  const SizedBox(height: 18),
-                  const Text(
-                    "¿Cómo subir de nivel?",
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.chocolateNewDark,
-                    ),
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'Completa tus actividades del día y retos matemáticos junto a tu familia para ganar estrellitas XP y abrir niveles nuevos.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    height: 1.4,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
                   ),
-                  const SizedBox(height: 14),
-                  const Text(
-                    "Para subir de nivel, pedile a tus padres que te asignen "
-                    "tareas o actividades. Cuando las completes, ganarás puntos "
-                    "de experiencia y podrás desbloquear libros nuevos.",
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 16,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 22),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: () => Navigator.pop(context),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.chocolateNewDark,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 12,
-                        ),
-                      ),
-                      child: const Text(
-                        "Entendido",
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 20),
+                TekkoTactileButton(
+                  label: '¡Super, entendido!',
+                  icon: Icons.thumb_up_alt_rounded,
+                  variant: TekkoButtonVariant.coral,
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                ),
+              ],
             ),
           ),
         );

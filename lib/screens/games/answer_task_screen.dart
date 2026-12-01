@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lottie/lottie.dart';
+import 'package:tekko/components/account/tekko_tactile_button.dart';
 import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/common/tekko_kid_scenery_background.dart';
 import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/features/api/data/bloc/experience/experience_bloc.dart';
 import 'package:tekko/features/api/data/bloc/task/task_bloc.dart';
@@ -135,127 +137,128 @@ class _AnswerTaskScreenState extends State<AnswerTaskScreen> {
       },
       child: Scaffold(
         backgroundColor: AppColors.brandCream,
-        body: Column(
-          children: [
-            TekkoHeaderBar(
-              title: 'Resolver Tarea',
-              subtitle: 'Desafío #${task.taskid}',
-              showBack: true,
-              onBack: _handleBack,
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-                child: Column(
-                  children: [
-                    Lottie.asset(
-                      'assets/animations/homework.json',
-                      repeat: true,
-                      width: 140,
-                      height: 140,
-                    ),
-                    const SizedBox(height: 12),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceWarm,
-                        borderRadius: BorderRadius.circular(26),
-                        border: Border.all(
-                          color: AppColors.borderSoft,
-                          width: 1.5,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color:
-                                AppColors.brandChocolate.withValues(alpha: 0.08),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
+        body: TekkoKidSceneryBackground(
+          child: Column(
+            children: [
+              TekkoHeaderBar(
+                title: 'Resolver Reto',
+                subtitle: 'Desafío #${task.taskid} · ¡Suma +5 estrellitas!',
+                showBack: true,
+                onBack: _handleBack,
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+                  child: Column(
+                    children: [
+                      Lottie.asset(
+                        'assets/animations/homework.json',
+                        repeat: true,
+                        width: 140,
+                        height: 140,
                       ),
-                      child: Column(
-                        children: [
-                          const Text(
-                            '¿Cuánto es?',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textSecondary,
-                            ),
+                      const SizedBox(height: 10),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFFBF5),
+                          borderRadius: BorderRadius.circular(28),
+                          border: Border.all(
+                            color: const Color(0xFFE7C294),
+                            width: 2,
                           ),
-                          const SizedBox(height: 12),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 24,
-                              vertical: 14,
+                          boxShadow: [
+                            const BoxShadow(
+                              color: Color(0xFFD9A86F),
+                              offset: Offset(0, 6),
                             ),
-                            decoration: BoxDecoration(
-                              color: AppColors.brandOrange.withValues(alpha: 0.25),
-                              borderRadius: BorderRadius.circular(18),
+                            BoxShadow(
+                              color: AppColors.brandChocolate
+                                  .withValues(alpha: 0.10),
+                              blurRadius: 16,
+                              offset: const Offset(0, 10),
                             ),
-                            child: Text(
-                              '${task.number1} $operationSymbol ${task.number2}',
+                          ],
+                        ),
+                        child: Column(
+                          children: [
+                            const Text(
+                              '¿Cuánto da esta operación?',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 28,
+                                vertical: 16,
+                              ),
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [
+                                    Color(0xFFFFF1D4),
+                                    Color(0xFFFFDE9E),
+                                  ],
+                                ),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: const Color(0xFFE5AE63),
+                                  width: 1.6,
+                                ),
+                              ),
+                              child: Text(
+                                '${task.number1} $operationSymbol ${task.number2}',
+                                style: const TextStyle(
+                                  fontSize: 40,
+                                  fontWeight: FontWeight.w900,
+                                  color: AppColors.brandChocolate,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 22),
+                            TextField(
+                              controller: _controller,
+                              keyboardType: TextInputType.number,
+                              textAlign: TextAlign.center,
                               style: const TextStyle(
-                                fontSize: 38,
+                                fontSize: 26,
                                 fontWeight: FontWeight.w900,
                                 color: AppColors.textPrimary,
                               ),
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                          TextField(
-                            controller: _controller,
-                            keyboardType: TextInputType.number,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.textPrimary,
-                            ),
-                            decoration: InputDecoration(
-                              hintText: 'Escribe tu respuesta',
-                              errorText: _answerError,
-                            ),
-                            onChanged: (_) {
-                              if (_answerError != null) {
-                                setState(() => _answerError = null);
-                              }
-                            },
-                            onSubmitted: (_) => _submitAnswer(task.taskid),
-                          ),
-                          const SizedBox(height: 20),
-                          SizedBox(
-                            width: double.infinity,
-                            child: ElevatedButton.icon(
-                              onPressed: _isSaving
-                                  ? null
-                                  : () => _submitAnswer(task.taskid),
-                              icon: _isSaving
-                                  ? const SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                        color: Colors.white,
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : const Icon(Icons.check_circle_rounded),
-                              label: Text(
-                                _isSaving
-                                    ? 'Comprobando...'
-                                    : 'Comprobar respuesta',
+                              decoration: InputDecoration(
+                                hintText: 'Escribe el número aquí',
+                                errorText: _answerError,
                               ),
+                              onChanged: (_) {
+                                if (_answerError != null) {
+                                  setState(() => _answerError = null);
+                                }
+                              },
+                              onSubmitted: (_) => _submitAnswer(task.taskid),
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 22),
+                            TekkoTactileButton(
+                              label: _isSaving
+                                  ? 'Comprobando…'
+                                  : '¡Comprobar respuesta!',
+                              icon: Icons.check_circle_rounded,
+                              variant: TekkoButtonVariant.coral,
+                              loading: _isSaving,
+                              onPressed: () => _submitAnswer(task.taskid),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

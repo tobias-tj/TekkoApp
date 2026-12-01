@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tekko/components/account/tekko_tactile_button.dart';
 import 'package:tekko/features/api/data/models/activity_kid_dto.dart';
 import 'package:tekko/features/core/utils/format_date.dart';
 import 'package:tekko/styles/app_colors.dart';
@@ -20,26 +21,27 @@ class KidAgendaItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _isCompleted ? AppColors.surfaceMuted : AppColors.surfaceWarm,
-        borderRadius: BorderRadius.circular(20),
+        color: _isCompleted
+            ? const Color(0xFFF5ECD9)
+            : const Color(0xFFFFFBF5),
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(
           color: _isCompleted
-              ? AppColors.borderSoft.withValues(alpha: 0.7)
-              : AppColors.borderSoft,
-          width: 1.3,
+              ? const Color(0xFFB7DDBF)
+              : const Color(0xFFE7C294),
+          width: 1.8,
         ),
-        boxShadow: _isCompleted
-            ? null
-            : [
-                BoxShadow(
-                  color: AppColors.brandChocolate.withValues(alpha: 0.06),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
-                ),
-              ],
+        boxShadow: [
+          BoxShadow(
+            color: _isCompleted
+                ? const Color(0xFF9AC8A5)
+                : const Color(0xFFE0B27B),
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -47,51 +49,97 @@ class KidAgendaItemCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Text(
-                  activity.titleActivity,
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    color: _isCompleted
-                        ? AppColors.textSecondary
-                        : AppColors.textPrimary,
-                    decoration: _isCompleted
-                        ? TextDecoration.lineThrough
-                        : TextDecoration.none,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
                   color: _isCompleted
                       ? AppColors.successBg
-                      : AppColors.brandOrange.withValues(alpha: 0.35),
+                      : const Color(0xFFFFECC4),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(
+                  _isCompleted
+                      ? Icons.celebration_rounded
+                      : Icons.star_rounded,
+                  color: _isCompleted
+                      ? AppColors.successGreen
+                      : const Color(0xFFE08C14),
+                  size: 26,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      activity.titleActivity,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                        color: _isCompleted
+                            ? AppColors.textSecondary
+                            : AppColors.textPrimary,
+                        decoration: _isCompleted
+                            ? TextDecoration.lineThrough
+                            : TextDecoration.none,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.schedule_rounded,
+                          size: 15,
+                          color: AppColors.textSecondary,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            '${formatDatePretty(activity.startActivityTime)} · Hasta ${formatDatePretty(activity.expirationActivityTime)}',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              // Insignia tierna de estrellitas XP
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 9,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  gradient: _isCompleted
+                      ? null
+                      : const LinearGradient(
+                          colors: [Color(0xFFFFE492), Color(0xFFF7B441)],
+                        ),
+                  color: _isCompleted ? AppColors.successBg : null,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      _isCompleted
-                          ? Icons.check_circle_rounded
-                          : Icons.emoji_events_rounded,
-                      size: 16,
-                      color: _isCompleted
-                          ? AppColors.successGreen
-                          : AppColors.brandChocolate,
+                    Image.asset(
+                      'assets/images/iconStar.png',
+                      width: 14,
+                      height: 14,
                     ),
                     const SizedBox(width: 4),
                     Text(
                       '+${activity.experienceActivity} XP',
                       style: TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w900,
                         color: _isCompleted
                             ? AppColors.successGreen
                             : AppColors.brandChocolate,
@@ -102,84 +150,57 @@ class KidAgendaItemCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              const Icon(
-                Icons.schedule_rounded,
-                size: 17,
-                color: AppColors.textSecondary,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  '${formatDatePretty(activity.startActivityTime)} · Hasta ${formatDatePretty(activity.expirationActivityTime)}',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ),
-            ],
-          ),
           const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
+                flex: 3,
                 child: _isCompleted
                     ? Container(
-                        height: 44,
+                        height: 48,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: AppColors.successBg,
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: AppColors.successGreen.withValues(alpha: 0.35),
+                          ),
                         ),
                         child: const Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(
                               Icons.verified_rounded,
-                              size: 18,
+                              size: 20,
                               color: AppColors.successGreen,
                             ),
                             SizedBox(width: 6),
                             Text(
-                              '¡Completada!',
+                              '¡Misión cumplida!',
                               style: TextStyle(
                                 fontSize: 14,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w900,
                                 color: AppColors.successGreen,
                               ),
                             ),
                           ],
                         ),
                       )
-                    : ElevatedButton.icon(
+                    : TekkoTactileButton(
+                        label: '¡Completar!',
+                        icon: Icons.check_circle_rounded,
+                        variant: TekkoButtonVariant.coral,
                         onPressed: onComplete,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.brandChocolate,
-                          foregroundColor: Colors.white,
-                          minimumSize: const Size(0, 44),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        icon: const Icon(Icons.check_rounded, size: 18),
-                        label: const Text('Completar actividad'),
                       ),
               ),
               const SizedBox(width: 10),
-              OutlinedButton(
-                onPressed: onViewDetails,
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(48, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+              Expanded(
+                flex: 2,
+                child: TekkoTactileButton(
+                  label: 'Detalle',
+                  variant: TekkoButtonVariant.cream,
+                  onPressed: onViewDetails,
                 ),
-                child: const Text('Detalle'),
               ),
             ],
           ),

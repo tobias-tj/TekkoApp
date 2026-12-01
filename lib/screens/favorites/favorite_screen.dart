@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tekko/components/common/tekko_empty_state.dart';
 import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/common/tekko_kid_scenery_background.dart';
 import 'package:tekko/components/words/pictogram_word_card.dart';
 import 'package:tekko/data/list_item_word.dart';
 import 'package:tekko/features/services/favorites_services.dart';
@@ -68,54 +69,58 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.brandCream,
-      body: Column(
-        children: [
-          const TekkoHeaderBar(
-            title: 'Mis Favoritos',
-            subtitle: 'Tus palabras y frases más usadas',
-          ),
-          Expanded(
-            child: _isLoading
-                ? const Center(
-                    child: CircularProgressIndicator(
-                      color: AppColors.brandChocolate,
-                    ),
-                  )
-                : _favoriteWords.isEmpty
-                    ? TekkoEmptyState(
-                        icon: Icons.favorite_border_rounded,
-                        title: 'Aún no tienes palabras favoritas',
-                        message:
-                            'Toca el corazón en cualquier pictograma para tenerlo siempre a mano aquí.',
-                        actionLabel: 'Ir a Pictogramas',
-                        onAction: () => context.go('/home'),
-                      )
-                    : GridView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: crossAxisCount,
-                          childAspectRatio: 0.96,
-                          mainAxisSpacing: 12,
-                          crossAxisSpacing: 12,
-                        ),
-                        itemCount: _favoriteWords.length,
-                        itemBuilder: (context, index) {
-                          final item = _favoriteWords[index];
-                          return PictogramWordCard(
-                            key: ValueKey('fav_${item.idWord}'),
-                            wordId: item.idWord,
-                            imagePath: item.imagePath,
-                            title: item.title,
-                            soundPath: item.soundPath,
-                            isFavorite: true,
-                            onPlaySound: _playWordSound,
-                            onFavoriteChanged: (nowFav) =>
-                                _handleFavoriteChanged(item.idWord, nowFav),
-                          );
-                        },
+      body: TekkoKidSceneryBackground(
+        child: Column(
+          children: [
+            const TekkoHeaderBar(
+              title: 'Mis Favoritos',
+              subtitle: 'Tus palabras y frases más queridas',
+              showMascotBadge: true,
+            ),
+            Expanded(
+              child: _isLoading
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.brandChocolate,
                       ),
-          ),
-        ],
+                    )
+                  : _favoriteWords.isEmpty
+                      ? TekkoEmptyState(
+                          lottieAsset: 'assets/animations/dogChill.json',
+                          title: 'Aún no tienes palabras favoritas',
+                          message:
+                              'Toca el corazoncito en cualquier pictograma para guardarlo siempre aquí.',
+                          actionLabel: 'Ir a Pictogramas',
+                          onAction: () => context.go('/home'),
+                        )
+                      : GridView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 26),
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: crossAxisCount,
+                            childAspectRatio: 0.94,
+                            mainAxisSpacing: 14,
+                            crossAxisSpacing: 14,
+                          ),
+                          itemCount: _favoriteWords.length,
+                          itemBuilder: (context, index) {
+                            final item = _favoriteWords[index];
+                            return PictogramWordCard(
+                              key: ValueKey('fav_${item.idWord}'),
+                              wordId: item.idWord,
+                              imagePath: item.imagePath,
+                              title: item.title,
+                              soundPath: item.soundPath,
+                              isFavorite: true,
+                              onPlaySound: _playWordSound,
+                              onFavoriteChanged: (nowFav) =>
+                                  _handleFavoriteChanged(item.idWord, nowFav),
+                            );
+                          },
+                        ),
+            ),
+          ],
+        ),
       ),
     );
   }
