@@ -1,9 +1,13 @@
-import 'package:animate_do/animate_do.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:hugeicons/hugeicons.dart';
+import 'package:go_router/go_router.dart';
+import 'package:tekko/components/books/parent/adult_book_progress_banner.dart';
 import 'package:tekko/components/books/parent/book_card_parent.dart';
 import 'package:tekko/components/books/parent/filter_niveles_parent.dart';
+import 'package:tekko/components/common/tekko_confirm_dialog.dart';
+import 'package:tekko/components/common/tekko_empty_state.dart';
+import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/features/api/data/bloc/book/book_bloc.dart';
 import 'package:tekko/features/api/data/bloc/experience/experience_bloc.dart';
 import 'package:tekko/features/api/data/models/get_book_dto.dart';
@@ -18,10 +22,11 @@ class AdminBooksScreen extends StatefulWidget {
 }
 
 class _AdminBooksScreenState extends State<AdminBooksScreen> {
-  // Estado local
   int selectedLevel = 1;
   int currentPage = 1;
   bool isLoadingMore = false;
+  bool _pendingReset = false;
+  String? _loadErrorMessage;
 
   List<Books> paginatedBooks = [];
   bool hasMore = true;
@@ -33,26 +38,32 @@ class _AdminBooksScreenState extends State<AdminBooksScreen> {
     _fetchPaginatedBooks(reset: true);
   }
 
-  // ---------------------------------------------------------------------------
-  // PAGINACIÓN
-  // ---------------------------------------------------------------------------
-
-  Future<void> _fetchPaginatedBooks({bool reset = false}) async {
+  Future<void> _fetchPaginatedBooks({
+    bool reset = false,
+    bool clearCurrent = false,
+  }) async {
     final token = await StorageUtils.getString('token');
+    if (!mounted || token == null) return;
 
     if (reset) {
       currentPage = 1;
-      paginatedBooks.clear();
+      _pendingReset = true;
       hasMore = true;
+      if (clearCurrent) {
+        paginatedBooks.clear();
+      }
     }
 
     if (!hasMore) return;
 
-    setState(() => isLoadingMore = true);
+    setState(() {
+      isLoadingMore = true;
+      _loadErrorMessage = null;
+    });
 
     context.read<BookBloc>().add(
           BookGetRequested(
-            token: token!,
+            token: token,
             limit: 3,
             page: currentPage,
             level: selectedLevel,
@@ -60,337 +71,234 @@ class _AdminBooksScreenState extends State<AdminBooksScreen> {
         );
   }
 
-  // ---------------------------------------------------------------------------
-  // EXPERIENCIA
-  // ---------------------------------------------------------------------------
-
   Future<void> _getExperienceData() async {
     try {
       final token = await StorageUtils.getString('token');
-      context.read<ExperienceBloc>().add(FetchExperienceEvent(token!));
+      if (!mounted || token == null) return;
+      context.read<ExperienceBloc>().add(FetchExperienceEvent(token));
     } catch (_) {}
   }
 
-  // ---------------------------------------------------------------------------
-  // MODALES
-  // ---------------------------------------------------------------------------
-
-  void _showLevelInfoModal() {
-    showDialog(
+  Future<void> _showLevelInfoModal() async {
+    final goAssign = await showTekkoConfirmDialog(
       context: context,
-      builder: (context) {
-        return Dialog(
-          backgroundColor: Colors.transparent,
-          child: FadeInDown(
-            child: Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: AppColors.cardBackgroundSoft,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const HugeIcon(
-                      size: 45,
-                      icon: HugeIcons.strokeRoundedAward01,
-                      color: AppColors.chocolateNewDark),
-                  const SizedBox(height: 15),
-                  const Text(
-                    "¿Cómo subir de nivel?",
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.chocolateNewDark,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    "Crea tareas para tu hij@. Al completarlas gana experiencia "
-                    "y desbloquea libros de mayor nivel.",
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 20),
-                  ElevatedButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text("Entendido"),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
+      title: '¿Cómo se desbloquean libros?',
+      message:
+          'Al completar actividades diarias y tareas matemáticas, tu hijo suma experiencia y abre cuentos de niveles superiores.',
+      confirmLabel: 'Asignar actividad',
+      cancelLabel: 'Cerrar',
+      icon: Icons.emoji_events_rounded,
     );
+    if (goAssign && mounted) {
+      context.pushNamed('createActivity');
+    }
   }
 
-  void _showLockedLevelDialog(int requiredLevel) {
-    showDialog(
+  Future<void> _showLockedLevelDialog(int requiredLevel) async {
+    final goAssign = await showTekkoConfirmDialog(
       context: context,
-      builder: (context) {
-        return Dialog(
-          backgroundColor: Colors.transparent,
-          child: FadeInDown(
-            child: Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: AppColors.cardBackgroundSoft,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.lock, size: 40, color: Colors.redAccent),
-                  const SizedBox(height: 15),
-                  Text(
-                    "Nivel bloqueado",
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.chocolateNewDark,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    "Debes alcanzar el Nivel $requiredLevel para desbloquear esta sección.",
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 20),
-                  ElevatedButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text("Entendido"),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
+      title: 'Sección de Nivel $requiredLevel',
+      message:
+          'Esta colección se habilitará cuando alcancen el Nivel $requiredLevel.',
+      confirmLabel: 'Asignar tarea',
+      cancelLabel: 'Entendido',
+      icon: Icons.lock_outline_rounded,
     );
+    if (goAssign && mounted) {
+      context.pushNamed('createTask');
+    }
   }
-
-  // ---------------------------------------------------------------------------
-  // BUILD
-  // ---------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
+    final expState = context.watch<ExperienceBloc>().state;
+    final level = expState is ExperienceLoaded ? expState.experience.level : 1;
+    final exp = expState is ExperienceLoaded ? expState.experience.exp : 0;
+    final nextExp =
+        expState is ExperienceLoaded ? expState.experience.expNextlevel : 40;
+
     return Scaffold(
-      backgroundColor: AppColors.softCream,
+      backgroundColor: AppColors.brandCream,
       body: MultiBlocListener(
         listeners: [
-          // --------------------------- BOOKS --------------------------
           BlocListener<BookBloc, BookState>(
             listener: (context, state) {
               if (state is BookGetSuccess) {
                 setState(() {
                   hasMore = state.booksList.hasMore;
-                  paginatedBooks.addAll(state.booksList.booksListData);
+                  if (_pendingReset) {
+                    paginatedBooks = List.of(state.booksList.booksListData);
+                    _pendingReset = false;
+                  } else {
+                    paginatedBooks.addAll(state.booksList.booksListData);
+                  }
                   isLoadingMore = false;
+                  _loadErrorMessage = null;
                 });
               }
 
-              if (state is BlockBookSuccess ||
-                  state is DeleteBlockBookSuccess) {
+              if (state is BlockBookSuccess) {
+                TekkoTopNotice.success(
+                  context,
+                  'El cuento ahora está oculto en Modo Niño.',
+                );
+                _fetchPaginatedBooks(reset: true);
+              } else if (state is DeleteBlockBookSuccess) {
+                TekkoTopNotice.success(
+                  context,
+                  'El cuento vuelve a estar visible en Modo Niño.',
+                );
                 _fetchPaginatedBooks(reset: true);
               }
 
+              if (state is BookBlockError) {
+                TekkoTopNotice.error(context, state.message);
+              }
+
               if (state is BookError) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(state.message)),
-                );
+                setState(() {
+                  if (!isLoadingMore) return;
+                  if (!_pendingReset && currentPage > 1) {
+                    currentPage--;
+                  }
+                  _pendingReset = false;
+                  isLoadingMore = false;
+                  _loadErrorMessage = state.message;
+                });
+                if (paginatedBooks.isNotEmpty) {
+                  TekkoTopNotice.warning(context, state.message);
+                } else {
+                  TekkoTopNotice.error(context, state.message);
+                }
               }
             },
           ),
-
-          // --------------------------- EXPERIENCE ---------------------
           BlocListener<ExperienceBloc, ExperienceState>(
             listener: (context, state) {
               if (state is ExperienceError) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(state.message)),
-                );
+                TekkoTopNotice.warning(context, state.message);
               }
             },
           ),
         ],
-        child: _buildContent(context),
-      ),
-    );
-  }
-
-  Widget _buildContent(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-
-    final expState = context.watch<ExperienceBloc>().state;
-
-    int level = 1;
-    int exp = 0;
-    int nextExp = 1;
-
-    if (expState is ExperienceLoaded) {
-      level = expState.experience.level;
-      exp = expState.experience.exp;
-      nextExp = expState.experience.expNextlevel;
-    }
-
-    return Stack(
-      children: [
-        Positioned(
-            top: 0,
-            child: FadeInDown(
-              duration: const Duration(milliseconds: 800),
-              child: Image.asset(
-                'assets/images/topTitleAccount.png',
-                width: size.width,
-                fit: BoxFit.cover,
-              ),
-            )),
-        SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 50),
-
-              Text(
-                'Gestión de Libros',
-                style: TextStyle(
-                  color: AppColors.softCream,
-                  fontSize: 30,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-
-              const SizedBox(height: 30),
-
-              _buildLevelProgress(level, exp, nextExp),
-
-              const SizedBox(height: 30),
-
-              // Filtros de niveles:
-
-              FadeInUp(
-                duration: const Duration(milliseconds: 700),
+        child: Column(
+          children: [
+            const TekkoHeaderBar(
+              title: 'Gestión de Libros',
+              subtitle: 'Elige qué cuentos están visibles en Modo Niño',
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SizedBox(height: 5),
+                    AdultBookProgressBanner(
+                      level: level,
+                      exp: exp,
+                      missingExp: nextExp,
+                      onInfoTap: _showLevelInfoModal,
+                    ),
+                    const SizedBox(height: 16),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row(
-                          children: List.generate(
-                        5,
-                        (i) {
+                        children: List.generate(5, (i) {
                           final nivel = i + 1;
                           return FilterNivelesParent(
-                            label: "Nivel $nivel",
+                            label: 'Nivel $nivel',
                             nivelFiltro: nivel,
                             currentLevel: level,
                             selectedLevel: selectedLevel,
                             onSelected: () {
-                              selectedLevel = nivel;
-                              _fetchPaginatedBooks(reset: true);
+                              if (selectedLevel == nivel) return;
+                              setState(() {
+                                selectedLevel = nivel;
+                              });
+                              _fetchPaginatedBooks(
+                                reset: true,
+                                clearCurrent: true,
+                              );
                             },
                             onLockedTap: () => _showLockedLevelDialog(nivel),
                           );
-                        },
-                      )),
+                        }),
+                      ),
                     ),
+                    const SizedBox(height: 12),
+                    if (paginatedBooks.isEmpty && isLoadingMore)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 48),
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            color: AppColors.brandChocolate,
+                          ),
+                        ),
+                      )
+                    else if (paginatedBooks.isEmpty &&
+                        _loadErrorMessage != null)
+                      TekkoEmptyState(
+                        icon: Icons.cloud_off_rounded,
+                        title: 'No pudimos cargar los libros',
+                        message: _loadErrorMessage!,
+                        actionLabel: 'Reintentar',
+                        onAction: () => _fetchPaginatedBooks(reset: true),
+                      )
+                    else if (paginatedBooks.isEmpty)
+                      TekkoEmptyState(
+                        icon: Icons.menu_book_rounded,
+                        title: 'Sin libros en este nivel',
+                        message:
+                            'No se encontraron cuentos cargados para esta sección.',
+                        actionLabel:
+                            selectedLevel != 1 ? 'Ver Nivel 1' : null,
+                        onAction: selectedLevel != 1
+                            ? () {
+                                setState(() => selectedLevel = 1);
+                                _fetchPaginatedBooks(
+                                  reset: true,
+                                  clearCurrent: true,
+                                );
+                              }
+                            : null,
+                      )
+                    else
+                      ListView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: paginatedBooks.length,
+                        itemBuilder: (context, index) => Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: BookCardParent(book: paginatedBooks[index]),
+                        ),
+                      ),
+                    if (hasMore && paginatedBooks.isNotEmpty)
+                      Center(
+                        child: ElevatedButton(
+                          onPressed: isLoadingMore
+                              ? null
+                              : () {
+                                  currentPage++;
+                                  _fetchPaginatedBooks();
+                                },
+                          child: isLoadingMore
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Text('Cargar más libros'),
+                        ),
+                      ),
                   ],
                 ),
               ),
-
-              // ---------------------------------------------------------------------
-              // LISTA DE LIBROS PAGINADOS
-              // ---------------------------------------------------------------------
-              ListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: paginatedBooks.length,
-                itemBuilder: (context, index) => Padding(
-                    padding: const EdgeInsets.only(bottom: 20),
-                    child: BookCardParent(
-                      book: paginatedBooks[index],
-                    )),
-              ),
-
-              // --------------------------- VER MÁS ---------------------------
-              if (hasMore)
-                Center(
-                  child: ElevatedButton(
-                    onPressed: isLoadingMore
-                        ? null
-                        : () {
-                            currentPage++;
-                            _fetchPaginatedBooks();
-                          },
-                    child: isLoadingMore
-                        ? const CircularProgressIndicator(color: Colors.white)
-                        : Padding(
-                            padding: const EdgeInsets.all(18),
-                            child: const Text("Ver más"),
-                          ),
-                  ),
-                ),
-            ],
-          ),
+            ),
+          ],
         ),
-      ],
-    );
-  }
-
-  Widget _buildLevelProgress(int level, int exp, int missingExp) {
-    final totalNeeded = exp + missingExp;
-    final percent = exp / totalNeeded;
-
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.cardMaskSoft,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text("Nivel actual",
-                  style: TextStyle(color: AppColors.chocolateNewDark)),
-              IconButton(
-                icon:
-                    Icon(Icons.info_outline, color: AppColors.chocolateNewDark),
-                onPressed: _showLevelInfoModal,
-              ),
-            ],
-          ),
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: level.toDouble()),
-            duration: const Duration(milliseconds: 700),
-            builder: (_, value, __) => Text(
-              "Nivel ${value.toInt()}",
-              style: const TextStyle(
-                fontSize: 32,
-                color: AppColors.chocolateNewDark,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: percent),
-            duration: const Duration(milliseconds: 800),
-            curve: Curves.easeOutCubic,
-            builder: (_, value, __) => LinearProgressIndicator(
-              value: value,
-              minHeight: 12,
-              color: AppColors.chocolateDark,
-              backgroundColor: Colors.white70,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text("$exp / $totalNeeded EXP"),
-          Text("Faltan $missingExp EXP para llegar al Nivel ${level + 1}"),
-        ],
       ),
     );
   }

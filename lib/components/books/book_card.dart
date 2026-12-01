@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:hugeicons/hugeicons.dart';
+import 'package:tekko/components/account/tekko_tactile_button.dart';
 import 'package:tekko/features/api/data/models/get_book_kid_dto.dart';
 import 'package:tekko/styles/app_colors.dart';
 import 'package:tekko/utils/kid_read_lok.dart';
@@ -17,15 +17,12 @@ class _BookCardState extends State<BookCard> {
   bool isLoading = false;
 
   void _openBook() {
-    if (isLoading) return; // evita doble click en el mismo card
-    if (KidReadLock.isOpeningBook) return; // evita abrir otros libros
+    if (isLoading || KidReadLock.isOpeningBook) return;
 
     setState(() => isLoading = true);
     KidReadLock.isOpeningBook = true;
 
-    // Navegación
     context.push('/bookRender', extra: widget.book.libroId).whenComplete(() {
-      // liberar al volver
       KidReadLock.isOpeningBook = false;
       if (mounted) {
         setState(() => isLoading = false);
@@ -37,101 +34,130 @@ class _BookCardState extends State<BookCard> {
   Widget build(BuildContext context) {
     final book = widget.book;
 
-    return Card(
-      elevation: 6,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBF5),
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: const Color(0xFFE7C294), width: 1.8),
+        boxShadow: [
+          const BoxShadow(
+            color: Color(0xFFE0B27B),
+            offset: Offset(0, 5),
+          ),
+          BoxShadow(
+            color: AppColors.brandChocolate.withValues(alpha: 0.08),
+            blurRadius: 12,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          children: [
-            ClipRRect(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFFE6BA82), width: 2),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.brandChocolate.withValues(alpha: 0.14),
+                  blurRadius: 6,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: ClipRRect(
               borderRadius: BorderRadius.circular(16),
               child: Image.network(
                 book.portada,
-                width: 100,
-                height: 140,
+                width: 108,
+                height: 154,
                 fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => Container(
+                  width: 108,
+                  height: 154,
+                  color: const Color(0xFFFFE8BD),
+                  alignment: Alignment.center,
+                  child: const Icon(
+                    Icons.auto_stories_rounded,
+                    size: 42,
+                    color: AppColors.brandChocolate,
+                  ),
+                ),
               ),
             ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    book.titulo,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.brown,
-                    ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    book.descripcion,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFEBC2),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  const SizedBox(height: 16),
-
-                  // BOTÓN
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: isLoading ? null : _openBook,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.orange.shade400,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.auto_awesome_rounded,
+                        size: 13,
+                        color: Color(0xFFD98711),
+                      ),
+                      SizedBox(width: 4),
+                      Text(
+                        'Cuento ilustrado',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.brandChocolate,
                         ),
                       ),
-                      child: isLoading
-                          ? Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: const [
-                                SizedBox(
-                                  height: 18,
-                                  width: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                                SizedBox(width: 10),
-                                Text(
-                                  "Abriendo...",
-                                  style: TextStyle(color: Colors.white),
-                                ),
-                              ],
-                            )
-                          : Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: const [
-                                HugeIcon(
-                                  icon: HugeIcons.strokeRoundedBookOpen02,
-                                  color: AppColors.textColor,
-                                  size: 28,
-                                ),
-                                SizedBox(width: 6),
-                                Text(
-                                  "Leer",
-                                  style: TextStyle(
-                                      color: Colors.white, fontSize: 16),
-                                ),
-                              ],
-                            ),
-                    ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  book.titulo,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 18.5,
+                    fontWeight: FontWeight.w900,
+                    height: 1.18,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  book.descripcion,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    height: 1.32,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TekkoTactileButton(
+                  label: isLoading ? 'Abriendo…' : 'Leer cuento',
+                  icon: Icons.menu_book_rounded,
+                  variant: TekkoButtonVariant.gold,
+                  loading: isLoading,
+                  onPressed: _openBook,
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

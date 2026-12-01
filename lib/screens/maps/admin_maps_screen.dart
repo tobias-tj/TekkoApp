@@ -1,16 +1,20 @@
-import 'package:animate_do/animate_do.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:tekko/components/top_title_generic.dart';
+import 'package:tekko/components/common/tekko_empty_state.dart';
+import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/common/tekko_top_notice.dart';
+import 'package:tekko/components/maps/map_destination_selector.dart';
+import 'package:tekko/components/maps/map_preview_card.dart';
+import 'package:tekko/components/maps/qr_share_preview_sheet.dart';
 import 'package:tekko/features/api/data/bloc/maps/map_bloc.dart';
 import 'package:tekko/features/api/data/models/create_list_map_dto.dart';
 import 'package:tekko/features/api/data/models/create_map_dto.dart';
 import 'package:tekko/features/api/data/models/get_maps_dto.dart';
 import 'package:tekko/features/api/data/models/update_map_dto.dart';
-import 'package:tekko/features/core/constants/map_constants.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
 import 'package:tekko/screens/accounts/map_dialog.dart';
 import 'package:tekko/styles/app_colors.dart';
@@ -23,350 +27,275 @@ class AdminMapsScreen extends StatefulWidget {
 }
 
 class _AdminMapsScreenState extends State<AdminMapsScreen> {
-  late final MapController _mapController;
-  String selectedType = 'Hogar';
-  GetMapsDto? selectedMapInfo;
+  final MapController _mapController = MapController();
+  String _selectedType = 'Hogar';
+  List<GetMapsDto>? _cachedMaps;
+  bool _isSaving = false;
 
   @override
   void initState() {
     super.initState();
-    _mapController = MapController();
     _getMapsData();
   }
 
   Future<void> _getMapsData() async {
     try {
       final token = await StorageUtils.getString('token');
-      if (token != null) {
-        context.read<MapBloc>().add(MapGetRequested(token: token));
+      if (!mounted || token == null) return;
+      context.read<MapBloc>().add(MapGetRequested(token: token));
+    } catch (_) {
+      if (!mounted) return;
+      TekkoTopNotice.error(context, 'No pudimos cargar las ubicaciones.');
+    }
+  }
+
+  Future<Position> _resolveInitialPosition(GetMapsDto? existing) async {
+    if (existing != null) {
+      return Position(
+        latitude: existing.latitud,
+        longitude: existing.longitude,
+        timestamp: DateTime.now(),
+        accuracy: 0.0,
+        altitude: 0.0,
+        altitudeAccuracy: 0.0,
+        heading: 0.0,
+        headingAccuracy: 0.0,
+        speed: 0.0,
+        speedAccuracy: 0.0,
+      );
+    }
+
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+
+    return Geolocator.getCurrentPosition(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high,
+      ),
+    );
+  }
+
+  Future<void> _createOrUpdateLocation(GetMapsDto? existing) async {
+    if (_isSaving) return;
+    try {
+      final initialPos = await _resolveInitialPosition(existing);
+      if (!mounted) return;
+
+      final confirmed = await showDialog<Position>(
+        context: context,
+        builder: (_) => MapDialog(initialPosition: initialPos),
+      );
+
+      if (confirmed == null || !mounted) return;
+
+      final token = await StorageUtils.getString('token');
+      if (!mounted || token == null) return;
+
+      setState(() => _isSaving = true);
+
+      if (existing == null) {
+        final newMap = CreateMapDto(
+          typeMap: _selectedType,
+          latitude: confirmed.latitude,
+          longitude: confirmed.longitude,
+          token: token,
+        );
+        context.read<MapBloc>().add(
+              MapCreatedRequested(
+                createMapDto: CreateListMapDto(maps: [newMap]),
+              ),
+            );
+      } else {
+        final updatedMap = UpdateMapDto(
+          id: existing.id,
+          typeMap: existing.typeMap,
+          latitude: confirmed.latitude,
+          longitude: confirmed.longitude,
+          token: token,
+        );
+        context
+            .read<MapBloc>()
+            .add(MapUpdateRequested(updateMapDto: updatedMap));
       }
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: ${e.toString()}')),
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      TekkoTopNotice.warning(
+        context,
+        'Activa los permisos de ubicación para elegir un punto en el mapa.',
       );
     }
   }
 
-  Future<void> _openMapDialog() async {
-    final hasPermission = await Geolocator.checkPermission();
-    if (hasPermission == LocationPermission.denied) {
-      await Geolocator.requestPermission();
-    }
-
-    final position = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high);
-
-    final confirmed = await showDialog<Position>(
+  Future<void> _previewAndShareQr(GetMapsDto mapInfo) async {
+    final confirmed = await showQrSharePreviewSheet(
       context: context,
-      builder: (context) => MapDialog(initialPosition: position),
+      destinationLabel: _selectedType,
+      latitude: mapInfo.latitud,
+      longitude: mapInfo.longitude,
     );
 
-    if (confirmed != null) {
-      final token = await StorageUtils.getString('token');
-      final newMap = CreateMapDto(
-        typeMap: selectedType,
-        latitude: confirmed.latitude,
-        longitude: confirmed.longitude,
-        token: token!,
-      );
-
-      final createListDto = CreateListMapDto(maps: [newMap]);
-      context
-          .read<MapBloc>()
-          .add(MapCreatedRequested(createMapDto: createListDto));
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ubicación guardada correctamente')),
+    if (confirmed && mounted) {
+      context.push(
+        '/qrMaps',
+        extra: {
+          'lat': mapInfo.latitud,
+          'lng': mapInfo.longitude,
+        },
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-
-    final List<String> typeOptions = [
-      'Hogar',
-      'Trabajo Papá',
-      'Trabajo Mamá',
-      'Escuela'
-    ];
-
-    final Map<String, String> iconOptions = {
-      'Hogar': 'assets/images/family-hd.png',
-      'Trabajo Papá': 'assets/images/words/familia/dadIcon.png',
-      'Trabajo Mamá': 'assets/images/words/familia/momIcon.png',
-      'Escuela': 'assets/images/words/escuela/aulaIcon.png',
-    };
-
     return Scaffold(
-      backgroundColor: AppColors.softCream,
-      floatingActionButton: (context.read<MapBloc>().state
-                  is MapGetInfoSuccess &&
-              (context.read<MapBloc>().state as MapGetInfoSuccess)
-                  .getMapInfo
-                  .any((map) => map.typeMap == selectedType))
-          ? FloatingActionButton(
-              backgroundColor: AppColors.chocolateNewDark,
-              onPressed: () async {
-                final position = await Geolocator.getCurrentPosition(
-                  desiredAccuracy: LocationAccuracy.high,
-                );
+      backgroundColor: AppColors.brandCream,
+      body: BlocListener<MapBloc, MapState>(
+        listener: (context, state) {
+          if (state is MapGetInfoSuccess) {
+            setState(() {
+              _cachedMaps = state.getMapInfo;
+              _isSaving = false;
+            });
+          } else if (state is MapCreateInfoSuccess) {
+            setState(() => _isSaving = false);
+            TekkoTopNotice.success(context, state.message);
+            _getMapsData();
+          } else if (state is MapUpdateInfoSuccess) {
+            setState(() => _isSaving = false);
+            TekkoTopNotice.success(context, state.message);
+            _getMapsData();
+          } else if (state is MapError) {
+            setState(() => _isSaving = false);
+            if (_cachedMaps != null) {
+              TekkoTopNotice.warning(context, state.message);
+            } else {
+              TekkoTopNotice.error(context, state.message);
+            }
+          }
+        },
+        child: Column(
+          children: [
+            const TekkoHeaderBar(
+              title: 'Ubicaciones Familiares',
+              subtitle: 'Administra y comparte puntos seguros',
+            ),
+            Expanded(
+              child: BlocBuilder<MapBloc, MapState>(
+                builder: (context, state) {
+                  final maps = state is MapGetInfoSuccess
+                      ? state.getMapInfo
+                      : _cachedMaps;
+                  final configuredTypes =
+                      maps?.map((m) => m.typeMap).toSet() ?? <String>{};
 
-                final confirmed = await showDialog<Position>(
-                  context: context,
-                  builder: (context) => MapDialog(initialPosition: position),
-                );
-
-                if (confirmed != null) {
-                  final token = await StorageUtils.getString('token');
-                  final updatedMap = UpdateMapDto(
-                    id: selectedMapInfo!.id,
-                    typeMap: selectedMapInfo!.typeMap,
-                    latitude: confirmed.latitude,
-                    longitude: confirmed.longitude,
-                    token: token!,
-                  );
-
-                  context
-                      .read<MapBloc>()
-                      .add(MapUpdateRequested(updateMapDto: updatedMap));
-
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Ubicación actualizada correctamente'),
-                    ),
-                  );
-                }
-              },
-              child: const Icon(Icons.edit, color: Colors.white),
-            )
-          : null,
-      body: Stack(children: [
-        // Fondo decorativo animado
-        Positioned(
-          top: 0,
-          child: Image.asset(
-            'assets/images/topTitleAccount.png',
-            width: size.width,
-            fit: BoxFit.cover,
-          ),
-        ),
-
-        Positioned.fill(
-          child: Column(
-            children: [
-              const SizedBox(height: 20),
-              FadeInRight(
-                  duration: Duration(milliseconds: 600),
-                  child: TopTitleGeneric(title: "Maps")),
-              const SizedBox(height: 25),
-              FadeInUp(
-                  duration: const Duration(milliseconds: 700),
-                  child: Padding(
-                    padding: EdgeInsets.all(15),
-                    child: Card(
-                      color: AppColors.softCreamDark,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16.0)),
-                      elevation: 4,
-                      child: Padding(
-                        padding: const EdgeInsets.all(18.0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Selecciona la direccion',
-                              style: TextStyle(
-                                  fontSize: 23,
-                                  color: AppColors.chocolateNewDark),
-                            ),
-                            const SizedBox(height: 8),
-                            SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                child: Row(
-                                  children: typeOptions.map((type) {
-                                    final isSelected = selectedType == type;
-                                    return Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 6.0),
-                                      child: Column(
-                                        children: [
-                                          ElevatedButton(
-                                            onPressed: () {
-                                              setState(() {
-                                                selectedType = type;
-
-                                                // // // Obtenemos el primer mapa filtrado para esa categoría
-                                                final newMap = context
-                                                            .read<MapBloc>()
-                                                            .state
-                                                        is MapGetInfoSuccess
-                                                    ? (context
-                                                                .read<MapBloc>()
-                                                                .state
-                                                            as MapGetInfoSuccess)
-                                                        .getMapInfo
-                                                        .where((m) =>
-                                                            m.typeMap == type)
-                                                        .toList()
-                                                    : [];
-
-                                                if (newMap.isNotEmpty) {
-                                                  final latLng = LatLng(
-                                                      newMap[0].latitud,
-                                                      newMap[0].longitude);
-                                                  _mapController.move(latLng,
-                                                      16.0); // Cambia la vista del mapa
-                                                  selectedMapInfo = newMap[0];
-                                                } else {
-                                                  selectedMapInfo = null;
-                                                }
-                                              });
-                                            },
-                                            style: ElevatedButton.styleFrom(
-                                              backgroundColor: isSelected
-                                                  ? AppColors.chocolateNewDark
-                                                  : AppColors.softCream,
-                                              padding: const EdgeInsets.all(20),
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(22),
-                                                side: isSelected
-                                                    ? const BorderSide(
-                                                        color: AppColors
-                                                            .chocolateNewDark,
-                                                        width: 2,
-                                                      )
-                                                    : BorderSide.none,
-                                              ),
-                                            ),
-                                            child: Image.asset(
-                                                iconOptions[type]!,
-                                                width: 39,
-                                                height: 39),
-                                          ),
-                                          const SizedBox(height: 6),
-                                          Text(
-                                            type,
-                                            style: const TextStyle(
-                                              color: Colors.black,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                  }).toList(),
-                                ))
-                          ],
-                        ),
-                      ),
-                    ),
-                  )),
-
-              // Lista de mapas
-              Expanded(
-                child: BlocBuilder<MapBloc, MapState>(
-                  builder: (context, state) {
-                    if (state is MapGetInfoSuccess) {
-                      if (state.getMapInfo.isEmpty) {
-                        return const Center(
-                            child: Text('No hay Mapas guardados'));
-                      }
-                      final filteredMaps = state.getMapInfo
-                          .where((map) => map.typeMap == selectedType)
-                          .toList();
-
-                      if (filteredMaps.isEmpty) {
-                        return Center(
-                            child: FadeInUp(
-                          delay: const Duration(milliseconds: 500),
-                          child: ElevatedButton(
-                            onPressed: _openMapDialog,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.chocolateNewDark,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 30, vertical: 16),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                            ),
-                            child: Text(
-                              'Agregar ubicación',
-                              style: const TextStyle(
-                                  color: Colors.white, fontSize: 16),
-                            ),
-                          ),
-                        ));
-                      }
-                      return ListView.builder(
-                        itemCount: filteredMaps.length,
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        itemBuilder: (context, index) {
-                          final mapInfo = filteredMaps[index];
-                          final latLng =
-                              LatLng(mapInfo.latitud, mapInfo.longitude);
-
-                          return SizedBox(
-                            height: size.height * 0.4,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              child: GestureDetector(
-                                onTap: () {
-                                  setState(() {
-                                    selectedMapInfo = mapInfo;
-                                  });
-                                },
-                                child: Card(
-                                    margin: const EdgeInsets.symmetric(
-                                        horizontal: 16),
-                                    child: FlutterMap(
-                                      mapController: _mapController,
-                                      options: MapOptions(
-                                        initialCenter: latLng,
-                                        initialZoom: 16.0,
-                                      ),
-                                      children: [
-                                        TileLayer(
-                                          urlTemplate: MapConstants
-                                              .streetsTileUrlTemplate,
-                                          userAgentPackageName:
-                                              MapConstants.userAgentPackageName,
-                                        ),
-                                        MarkerLayer(
-                                          markers: [
-                                            Marker(
-                                              point: latLng,
-                                              width: 60,
-                                              height: 60,
-                                              child: const Icon(
-                                                  Icons.location_pin,
-                                                  color: Colors.red,
-                                                  size: 40),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    )),
-                              ),
-                            ),
-                          );
-                        },
-                      );
-                    } else if (state is MapLoading) {
-                      return const Center(child: CircularProgressIndicator());
-                    } else if (state is MapError) {
-                      return const Center(child: Text('Error cargando Mapas'));
+                  GetMapsDto? activeMap;
+                  if (maps != null) {
+                    final matches =
+                        maps.where((m) => m.typeMap == _selectedType).toList();
+                    if (matches.isNotEmpty) {
+                      activeMap = matches.first;
                     }
-                    return const Center(child: CircularProgressIndicator());
-                  },
-                ),
+                  }
+
+                  return Column(
+                    children: [
+                      MapDestinationSelector(
+                        selectedType: _selectedType,
+                        configuredTypes: configuredTypes,
+                        onSelected: (type) =>
+                            setState(() => _selectedType = type),
+                      ),
+                      Expanded(
+                        child: _buildMapContent(state, maps, activeMap),
+                      ),
+                      if (activeMap != null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: _isSaving
+                                      ? null
+                                      : () => _createOrUpdateLocation(activeMap),
+                                  icon: const Icon(
+                                    Icons.edit_location_alt_rounded,
+                                    size: 18,
+                                  ),
+                                  label: const Text('Editar punto'),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: ElevatedButton.icon(
+                                  onPressed: () =>
+                                      _previewAndShareQr(activeMap!),
+                                  icon: const Icon(
+                                    Icons.qr_code_2_rounded,
+                                    size: 18,
+                                  ),
+                                  label: const Text('Compartir QR'),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  );
+                },
               ),
-            ],
-          ),
-        )
-      ]),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMapContent(
+    MapState state,
+    List<GetMapsDto>? maps,
+    GetMapsDto? activeMap,
+  ) {
+    if (state is MapLoading && maps == null) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.brandChocolate),
+      );
+    }
+
+    if (state is MapError && maps == null) {
+      return TekkoEmptyState(
+        icon: Icons.cloud_off_rounded,
+        title: 'No pudimos cargar las ubicaciones',
+        message: state.message,
+        actionLabel: 'Reintentar',
+        onAction: _getMapsData,
+      );
+    }
+
+    if (maps != null && activeMap == null) {
+      return TekkoEmptyState(
+        icon: Icons.add_location_alt_rounded,
+        title: '«$_selectedType» sin ubicación',
+        message:
+            'Registra este punto para verlo en el mapa familiar o compartirlo cuando lo necesites.',
+        actionLabel: 'Agregar ubicación',
+        onAction: () => _createOrUpdateLocation(null),
+      );
+    }
+
+    if (activeMap != null) {
+      return MapPreviewCard(
+        destinationLabel: _selectedType,
+        coordinates: LatLng(activeMap.latitud, activeMap.longitude),
+        mapController: _mapController,
+      );
+    }
+
+    return const Center(
+      child: CircularProgressIndicator(color: AppColors.brandChocolate),
     );
   }
 }

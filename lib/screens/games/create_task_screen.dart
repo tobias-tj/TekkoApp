@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:tekko/components/admin/tasks/math_board_inputs_card.dart';
+import 'package:tekko/components/admin/tasks/math_operation_selector.dart';
+import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/features/api/data/bloc/task/task_bloc.dart';
 import 'package:tekko/features/api/data/models/create_task_model.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
 import 'package:tekko/styles/app_colors.dart';
-import 'package:animate_do/animate_do.dart';
-import 'package:tekko/utils/get_operation_symbol.dart';
 
 class CreateTaskScreen extends StatefulWidget {
   const CreateTaskScreen({super.key});
@@ -18,82 +20,83 @@ class CreateTaskScreen extends StatefulWidget {
 class _CreateTaskScreenState extends State<CreateTaskScreen> {
   String _selectedOperation = 'suma';
   bool _isSaving = false;
-  final List<TextEditingController> _numberControllers = [
-    TextEditingController(),
-    TextEditingController(),
-  ];
+  String? _formError;
+  final TextEditingController _firstController = TextEditingController();
+  final TextEditingController _secondController = TextEditingController();
   final TextEditingController _answerController = TextEditingController();
 
   @override
   void dispose() {
-    for (var controller in _numberControllers) {
-      controller.dispose();
-    }
+    _firstController.dispose();
+    _secondController.dispose();
     _answerController.dispose();
     super.dispose();
   }
 
-  void _onOperationChanged(String? value) {
-    if (value != null) {
-      setState(() {
-        _selectedOperation = value;
-      });
+  int? _computeSuggestedAnswer() {
+    final n1 = int.tryParse(_firstController.text.trim());
+    final n2 = int.tryParse(_secondController.text.trim());
+    if (n1 == null || n2 == null) return null;
+
+    switch (_selectedOperation) {
+      case 'suma':
+        return n1 + n2;
+      case 'resta':
+        return n1 - n2;
+      case 'multiplicacion':
+        return n1 * n2;
+      case 'division':
+        if (n2 == 0) return null;
+        return n1 ~/ n2;
+      default:
+        return null;
     }
   }
 
-  void _saveTask() async {
+  Future<void> _saveTask() async {
     if (_isSaving) return;
-    // Validar campos vacíos
-    if (_numberControllers[0].text.isEmpty ||
-        _numberControllers[1].text.isEmpty ||
-        _answerController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('⚠️ Por favor complete todos los campos'),
-          backgroundColor: Colors.orange,
-        ),
-      );
+
+    if (_firstController.text.trim().isEmpty ||
+        _secondController.text.trim().isEmpty ||
+        _answerController.text.trim().isEmpty) {
+      setState(() {
+        _formError = 'Completa los dos números y la respuesta correcta.';
+      });
       return;
     }
 
-    // Validar que sean números válidos
-    final number1 = int.tryParse(_numberControllers[0].text);
-    final number2 = int.tryParse(_numberControllers[1].text);
-    final answer = int.tryParse(_answerController.text);
+    final number1 = int.tryParse(_firstController.text.trim());
+    final number2 = int.tryParse(_secondController.text.trim());
+    final answer = int.tryParse(_answerController.text.trim());
 
     if (number1 == null || number2 == null || answer == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('⚠️ Por favor ingrese números válidos'),
-          backgroundColor: Colors.orange,
-        ),
-      );
+      setState(() {
+        _formError = 'Ingresa únicamente números enteros válidos.';
+      });
       return;
     }
 
-    // Validación específica para división
     if (_selectedOperation == 'division' && number2 == 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('⚠️ No se puede dividir por cero'),
-          backgroundColor: Colors.orange,
-        ),
-      );
+      setState(() {
+        _formError = 'No se puede dividir entre cero.';
+      });
       return;
     }
-
-    // Mostrar mensaje
-    final scaffoldMessenger = ScaffoldMessenger.of(context);
 
     setState(() {
-      _isSaving = true; // Activar estado de carga
+      _formError = null;
+      _isSaving = true;
     });
 
     try {
       final token = await StorageUtils.getString('token');
+      if (!mounted || token == null) {
+        if (mounted) setState(() => _isSaving = false);
+        return;
+      }
 
       final formModel = CreateTaskModel(
-        token: token!,
+        token: token,
         number1: number1,
         number2: number2,
         operation: _selectedOperation,
@@ -101,369 +104,161 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
       );
 
       context.read<TaskBloc>().add(TaskRequested(taskModel: formModel));
-    } catch (e) {
-      scaffoldMessenger.hideCurrentSnackBar();
-      scaffoldMessenger.showSnackBar(
-        SnackBar(
-          content: Text('❌ Error: ${e.toString()}'),
-          backgroundColor: Colors.red,
-        ),
-      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      TekkoTopNotice.error(context, 'No se pudo guardar la tarea.');
     }
   }
 
-  Widget _buildNumberInput(int index, {int delay = 0}) {
-    return ElasticIn(
-      delay: Duration(milliseconds: delay),
-      child: Container(
-        width: 80,
-        height: 80,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(8),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.1),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Center(
-          child: TextField(
-            controller: _numberControllers[index],
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              border: InputBorder.none,
-              contentPadding: EdgeInsets.all(16),
-            ),
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 32,
-              fontWeight: FontWeight.bold,
-              color: Colors.black87,
-            ),
-          ),
-        ),
-      ),
-    );
+  void _handleBack() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.goNamed('adminTask');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final suggestedAnswer = _computeSuggestedAnswer();
+
     return BlocListener<TaskBloc, TaskState>(
       listener: (context, state) {
         if (state is TaskSuccess) {
-          for (var controller in _numberControllers) {
-            controller.clear();
-          }
+          _firstController.clear();
+          _secondController.clear();
           _answerController.clear();
+          setState(() => _isSaving = false);
 
-          setState(() {
-            _isSaving = false; // Desactivar carga al tener éxito
-          });
-
-          // Mensaje
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('✓ Tarea guardada exitosamente'),
-              backgroundColor: Colors.green,
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.vertical(top: Radius.circular(10)),
-              ),
-            ),
-          );
+          TekkoTopNotice.success(context, '¡Tarea guardada con éxito!');
+          _handleBack();
         } else if (state is TaskError) {
-          setState(() {
-            _isSaving = false; // Desactivar carga al tener éxito
-          });
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(state.message),
-              backgroundColor: Colors.red,
-              duration: const Duration(seconds: 2),
-            ),
-          );
+          setState(() => _isSaving = false);
+          TekkoTopNotice.error(context, state.message);
         }
       },
       child: Scaffold(
-        resizeToAvoidBottomInset: true,
-        backgroundColor: AppColors.softCream,
-        appBar: AppBar(
-          backgroundColor: AppColors.softCream,
-          elevation: 0,
-          title: FadeInRight(
-            child: const Text(
-              'Crear Nueva Tarea',
-              style: TextStyle(
-                color: AppColors.chocolateNewDark,
-                fontWeight: FontWeight.bold,
-                fontSize: 22,
-              ),
+        backgroundColor: AppColors.brandCream,
+        body: Column(
+          children: [
+            TekkoHeaderBar(
+              title: 'Asignar Tarea',
+              subtitle: 'Nuevo ejercicio matemático',
+              showBack: true,
+              onBack: _handleBack,
             ),
-          ),
-          leading: IconButton(
-            icon: FadeInLeft(
-              child: const Icon(Icons.arrow_back,
-                  color: AppColors.chocolateNewDark, size: 28),
-            ),
-            onPressed: () => context.pop(),
-          ),
-        ),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            children: [
-              const SizedBox(height: 30),
-
-              ZoomIn(
-                delay: const Duration(milliseconds: 300),
-                child: Container(
-                  padding: const EdgeInsets.all(30),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.grey.withOpacity(0.3),
-                        spreadRadius: 3,
-                        blurRadius: 10,
-                        offset: const Offset(0, 5),
-                      ),
-                    ],
-                    border: Border.all(
-                      color: Colors.grey.shade300,
-                      width: 2,
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+                child: Column(
+                  children: [
+                    MathBoardInputsCard(
+                      firstNumberController: _firstController,
+                      secondNumberController: _secondController,
+                      answerController: _answerController,
+                      selectedOperation: _selectedOperation,
+                      suggestedAnswer: suggestedAnswer,
+                      onChanged: () => setState(() => _formError = null),
+                      onUseSuggestedAnswer: suggestedAnswer == null
+                          ? null
+                          : () {
+                              setState(() {
+                                _formError = null;
+                                _answerController.text =
+                                    suggestedAnswer.toString();
+                              });
+                            },
                     ),
-                  ),
-                  child: Column(
-                    children: [
-                      // Números de la operación
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          _buildNumberInput(0, delay: 100),
-                          const SizedBox(width: 20),
-                          JelloIn(
-                            delay: const Duration(milliseconds: 200),
-                            child: Container(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 8),
-                              child: Text(
-                                getOperationSymbol(_selectedOperation),
-                                style: const TextStyle(
-                                  fontSize: 48,
-                                  color: Colors.black87,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
+                    if (_formError != null) ...[
+                      const SizedBox(height: 12),
+                      Semantics(
+                        liveRegion: true,
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.dangerBg,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: AppColors.dangerRed.withValues(alpha: 0.35),
                             ),
                           ),
-                          const SizedBox(width: 20),
-                          _buildNumberInput(1, delay: 300),
-                        ],
-                      ),
-
-                      const SizedBox(height: 30),
-
-                      // Línea divisoria
-                      SlideInLeft(
-                        delay: const Duration(milliseconds: 600),
-                        child: Container(
-                          height: 3,
-                          width: MediaQuery.of(context).size.width * 0.7,
-                          color: Colors.grey.shade400,
-                        ),
-                      ),
-
-                      const SizedBox(height: 30),
-
-                      // Campo para la respuesta
-                      BounceInDown(
-                        delay: const Duration(milliseconds: 700),
-                        child: Container(
-                          width: 180,
-                          height: 90,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(10),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.1),
-                                blurRadius: 4,
-                                offset: const Offset(0, 2),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.error_outline_rounded,
+                                size: 18,
+                                color: AppColors.dangerRed,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _formError!,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.dangerRed,
+                                  ),
+                                ),
                               ),
                             ],
                           ),
-                          child: Center(
-                            child: TextField(
-                              controller: _answerController,
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(
-                                hintText: '=',
-                                hintStyle: TextStyle(color: Colors.grey),
-                                border: InputBorder.none,
-                                contentPadding: EdgeInsets.all(16),
-                              ),
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: 36,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.black87,
-                              ),
-                            ),
-                          ),
                         ),
                       ),
                     ],
-                  ),
-                ),
-              ),
-              // Selector de operación
-              FadeInDown(
-                duration: const Duration(milliseconds: 500),
-                child: Card(
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  color: Colors.orange.shade100,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        GridView.count(
-                          shrinkWrap: true,
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 15,
-                          mainAxisSpacing: 15,
-                          childAspectRatio: 1.5,
-                          children: [
-                            _buildOperationButton('suma', Icons.add),
-                            _buildOperationButton('resta', Icons.remove),
-                            _buildOperationButton(
-                                'multiplicacion', Icons.close),
-                            _buildOperationButton('division', Icons.percent),
-                          ],
-                        ),
-                      ],
+                    const SizedBox(height: 16),
+                    MathOperationSelector(
+                      selectedOperation: _selectedOperation,
+                      onSelected: (op) => setState(() {
+                        _selectedOperation = op;
+                        _formError = null;
+                      }),
                     ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 40),
-
-              FadeInUp(
-                delay: const Duration(milliseconds: 800),
-                child: ElasticIn(
-                  child: SafeArea(
-                    top: false,
-                    child: ElevatedButton(
-                      onPressed: _isSaving ? null : _saveTask,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _isSaving
-                            ? Colors.orange.withOpacity(0.7)
-                            : Colors.orange,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 40,
-                          vertical: 18,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                        elevation: 10,
-                        shadowColor: Colors.orange.withOpacity(0.5),
-                      ),
-                      child: _isSaving
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2,
-                              ),
-                            )
-                          : const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.save,
-                                  size: 24,
-                                  color: AppColors.textColor,
-                                ),
-                                SizedBox(width: 10),
-                                Text(
-                                  'Guardar Tarea',
-                                  style: TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.textColor),
-                                ),
-                              ],
+                    const SizedBox(height: 22),
+                    SafeArea(
+                      top: false,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: _isSaving ? null : _handleBack,
+                              child: const Text('Cancelar'),
                             ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            flex: 2,
+                            child: ElevatedButton.icon(
+                              onPressed: _isSaving ? null : _saveTask,
+                              icon: _isSaving
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        color: Colors.white,
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.save_rounded),
+                              label: Text(
+                                _isSaving ? 'Guardando...' : 'Guardar tarea',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildOperationButton(String operation, IconData icon) {
-    final isSelected = _selectedOperation == operation;
-    return Bounce(
-      duration: const Duration(milliseconds: 500),
-      child: GestureDetector(
-        onTap: () => _onOperationChanged(operation),
-        child: Container(
-          padding: const EdgeInsets.all(5),
-          decoration: BoxDecoration(
-            color: isSelected ? Colors.orange : Colors.white,
-            borderRadius: BorderRadius.circular(15),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.1),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-            border: Border.all(
-              color: isSelected ? Colors.orange.shade800 : Colors.grey.shade200,
-              width: 2,
             ),
-          ),
-          child: Column(
-            children: [
-              Icon(
-                icon,
-                size: 30,
-                color: isSelected ? Colors.white : Colors.orange,
-              ),
-              const SizedBox(height: 5),
-              Text(
-                operation.capitalize(),
-                style: TextStyle(
-                  color: isSelected ? Colors.white : Colors.orange,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
+          ],
         ),
       ),
     );
-  }
-}
-
-extension StringExtension on String {
-  String capitalize() {
-    return "${this[0].toUpperCase()}${substring(1)}";
   }
 }

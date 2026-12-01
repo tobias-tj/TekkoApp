@@ -5,6 +5,7 @@ import 'package:tekko/features/api/data/models/details_profile_dto.dart';
 import 'package:tekko/features/api/data/models/get_task_dto.dart';
 import 'package:tekko/features/services/firebase_message.dart';
 import 'package:tekko/screens/accounts/create_account_screen.dart';
+import 'package:tekko/screens/accounts/create_account_step.dart';
 import 'package:tekko/screens/accounts/login_account_screen.dart';
 import 'package:tekko/screens/accounts/maps_account_screen.dart';
 import 'package:tekko/screens/accounts/recovery_account_screen.dart';
@@ -67,7 +68,12 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       name: 'register',
       path: '/register',
-      builder: (context, state) => const RegisterAccount(),
+      redirect: (context, state) =>
+          state.extra is ChildAccountDraft ? null : '/create-account',
+      builder: (context, state) {
+        final draft = state.extra as ChildAccountDraft;
+        return RegisterAccount(childName: draft.name, childAge: draft.age);
+      },
     ),
     GoRoute(
         name: 'maps',

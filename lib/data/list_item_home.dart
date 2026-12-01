@@ -103,7 +103,7 @@ class ItemData {
     Item(
         id: 19,
         imagePath: 'assets/images/colores.png',
-        title: 'Colores y \tamaños',
+        title: 'Colores y\ntamaños',
         level: 4),
     Item(
         id: 20,

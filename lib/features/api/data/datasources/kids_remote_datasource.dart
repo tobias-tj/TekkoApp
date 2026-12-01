@@ -3,6 +3,8 @@ import 'package:tekko/features/api/data/models/activity_kid_dto.dart';
 import 'package:tekko/features/api/data/models/experience_dto.dart';
 import 'package:tekko/features/api/data/models/update_task_status_dto.dart';
 import 'package:tekko/features/core/constants/api_constants.dart';
+import 'package:tekko/features/core/errors/app_error_mapper.dart';
+import 'package:tekko/features/core/errors/app_exception.dart';
 
 class KidsRemoteDatasource {
   final Dio dio;
@@ -14,14 +16,13 @@ class KidsRemoteDatasource {
       final response = await dio.get(
         ApiConstants.experienceEndpoint,
         options: Options(
-          headers: {
-            'Authorization': 'Bearer $token',
-          },
+          headers: {'Authorization': 'Bearer $token'},
         ),
       );
 
-      if (response.data['success'] == true) {
-        final data = response.data['data'];
+      final body = response.data;
+      if (body is Map && body['success'] == true) {
+        final data = body['data'];
         return ExperienceDto(
           fullName: data['fullName'],
           exp: data['exp'],
@@ -29,50 +30,59 @@ class KidsRemoteDatasource {
           expNextlevel: data['expNextLevel'],
           nextLevel: data['nextLevel'],
         );
-      } else {
-        throw Exception(response.data['message'] ?? 'Error desconocido');
       }
-    } on DioException catch (e) {
-      throw Exception(
-        e.response?.data['message'] ?? 'Error al obtener experiencia',
+      throw const AppException(
+        kind: AppErrorKind.service,
+        userMessage: 'No pudimos cargar tu progreso.',
+      );
+    } catch (e) {
+      throw AppErrorMapper.fromError(
+        e,
+        fallbackMessage: 'No pudimos cargar tu progreso.',
       );
     }
   }
 
   Future<List<ActivityKidDto>> getActivitiesByKid(
-      String dateFilter, String token) async {
+    String dateFilter,
+    String token,
+  ) async {
     try {
       final response = await dio.get(
         '${ApiConstants.getActivityKidEndpoint}/?dateFilter=$dateFilter',
         options: Options(
-          headers: {
-            'Authorization': 'Bearer $token',
-          },
+          headers: {'Authorization': 'Bearer $token'},
         ),
       );
 
-      if (response.data['success'] == true) {
-        final List<dynamic> dataList = response.data['data'];
+      final body = response.data;
+      if (body is Map && body['success'] == true) {
+        final List<dynamic> dataList = body['data'] as List<dynamic>;
 
         return dataList
-            .map((data) => ActivityKidDto(
-                  activityDetailId: data['activity_detail_id'] as int,
-                  startActivityTime: data['start_activity_time'] as String,
-                  expirationActivityTime:
-                      data['expiration_activity_time'] as String,
-                  titleActivity: data['title_activity'] as String,
-                  descriptionActivity: data['description_activity'] as String,
-                  experienceActivity: data['experience_activity'] as int,
-                  activityId: data['activity_id'] as int,
-                  status: data['status'] as String,
-                ))
+            .map(
+              (data) => ActivityKidDto(
+                activityDetailId: data['activity_detail_id'] as int,
+                startActivityTime: data['start_activity_time'] as String,
+                expirationActivityTime:
+                    data['expiration_activity_time'] as String,
+                titleActivity: data['title_activity'] as String,
+                descriptionActivity: data['description_activity'] as String,
+                experienceActivity: data['experience_activity'] as int,
+                activityId: data['activity_id'] as int,
+                status: data['status'] as String,
+              ),
+            )
             .toList();
-      } else {
-        throw Exception(response.data['message'] ?? 'Error desconocido');
       }
-    } on DioException catch (e) {
-      throw Exception(
-        e.response?.data['message'] ?? 'Error al obtener experiencia',
+      throw const AppException(
+        kind: AppErrorKind.service,
+        userMessage: 'No pudimos cargar las actividades del día.',
+      );
+    } catch (e) {
+      throw AppErrorMapper.fromError(
+        e,
+        fallbackMessage: 'No pudimos cargar las actividades del día.',
       );
     }
   }
@@ -81,25 +91,23 @@ class KidsRemoteDatasource {
     try {
       final response = await dio.put(
         ApiConstants.updateActivity,
-        data: {
-          'activityId': activityId,
-        },
+        data: {'activityId': activityId},
         options: Options(
-          headers: {
-            'Authorization': 'Bearer $token',
-          },
+          headers: {'Authorization': 'Bearer $token'},
         ),
       );
 
       if (response.statusCode == 200 || response.statusCode == 204) {
         return;
-      } else {
-        throw Exception('Error al actualizar la actividad');
       }
-    } on DioException catch (e) {
-      throw Exception(
-        e.response?.data['message'] ??
-            'Error de red al actualizar la actividad',
+      throw const AppException(
+        kind: AppErrorKind.service,
+        userMessage: 'No pudimos marcar la actividad como completada.',
+      );
+    } catch (e) {
+      throw AppErrorMapper.fromError(
+        e,
+        fallbackMessage: 'No pudimos actualizar la actividad.',
       );
     }
   }
@@ -110,21 +118,21 @@ class KidsRemoteDatasource {
         ApiConstants.updateTaskStatus,
         data: updateTask.toJson(),
         options: Options(
-          headers: {
-            'Authorization': 'Bearer ${updateTask.token}',
-          },
+          headers: {'Authorization': 'Bearer ${updateTask.token}'},
         ),
       );
 
-      if (response.statusCode == 200) {
+      if (response.statusCode == 200 || response.statusCode == 204) {
         return;
-      } else {
-        throw Exception('Error al actualizar la actividad');
       }
-    } on DioException catch (e) {
-      throw Exception(
-        e.response?.data['message'] ??
-            'Error de red al actualizar la actividad',
+      throw const AppException(
+        kind: AppErrorKind.service,
+        userMessage: 'No pudimos guardar tu respuesta.',
+      );
+    } catch (e) {
+      throw AppErrorMapper.fromError(
+        e,
+        fallbackMessage: 'No pudimos guardar tu respuesta.',
       );
     }
   }
@@ -133,25 +141,23 @@ class KidsRemoteDatasource {
     try {
       final response = await dio.put(
         ApiConstants.updateExperienceEndpoint,
-        data: {
-          'points': newExp,
-        },
+        data: {'points': newExp},
         options: Options(
-          headers: {
-            'Authorization': 'Bearer $token',
-          },
+          headers: {'Authorization': 'Bearer $token'},
         ),
       );
 
       if (response.statusCode == 200 || response.statusCode == 204) {
         return;
-      } else {
-        throw Exception('Error al actualizar la experiencia');
       }
-    } on DioException catch (e) {
-      throw Exception(
-        e.response?.data['message'] ??
-            'Error de red al actualizar la experiencia',
+      throw const AppException(
+        kind: AppErrorKind.service,
+        userMessage: 'No pudimos actualizar los puntos de experiencia.',
+      );
+    } catch (e) {
+      throw AppErrorMapper.fromError(
+        e,
+        fallbackMessage: 'No pudimos actualizar los puntos de experiencia.',
       );
     }
   }

@@ -3,6 +3,8 @@ import 'package:tekko/features/api/data/models/auth_model.dart';
 import 'package:tekko/features/api/data/models/login_model.dart';
 import 'package:tekko/features/api/data/models/security_model.dart';
 import 'package:tekko/features/core/constants/api_constants.dart';
+import 'package:tekko/features/core/errors/app_error_mapper.dart';
+import 'package:tekko/features/core/errors/app_exception.dart';
 
 class AuthRemoteDataSource {
   final Dio dio;
@@ -15,11 +17,21 @@ class AuthRemoteDataSource {
         ApiConstants.registerEndpoint,
         data: authModel.toJson(),
       );
-      return {
-        'token': response.data['data']['token'],
-      };
-    } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ?? 'Error en el registro');
+      final data = response.data;
+      final inner = data is Map ? data['data'] : null;
+      final token = inner is Map ? inner['token'] : null;
+      if (token is! String || token.isEmpty) {
+        throw const AppException(
+          kind: AppErrorKind.service,
+          userMessage: 'No pudimos completar el registro. Intenta de nuevo.',
+        );
+      }
+      return {'token': token};
+    } catch (e) {
+      throw AppErrorMapper.fromError(
+        e,
+        fallbackMessage: 'No pudimos crear la cuenta. Intenta nuevamente.',
+      );
     }
   }
 
@@ -29,34 +41,56 @@ class AuthRemoteDataSource {
         ApiConstants.loginEndpoint,
         data: loginModel.toJson(),
       );
-      return {
-        'token': response.data['data']['token'],
-      };
-    } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ?? 'Error en el login');
+      final data = response.data;
+      final inner = data is Map ? data['data'] : null;
+      final token = inner is Map ? inner['token'] : null;
+      if (token is! String || token.isEmpty) {
+        throw const AppException(
+          kind: AppErrorKind.validation,
+          userMessage: 'El correo o la contraseña no coinciden.',
+        );
+      }
+      return {'token': token};
+    } catch (e) {
+      throw AppErrorMapper.fromError(
+        e,
+        isCredentialsFlow: true,
+        fallbackMessage: 'No pudimos iniciar sesión. Revisa tus datos.',
+      );
     }
   }
 
   Future<Map<String, dynamic>> accessParentPin(
-      SecurityModel securityModel) async {
+    SecurityModel securityModel,
+  ) async {
     try {
       final response = await dio.post(
         ApiConstants.pinEndpoint,
         data: securityModel.toJson(),
         options: Options(
-          headers: {
-            'Authorization': 'Bearer ${securityModel.token}',
-          },
+          headers: {'Authorization': 'Bearer ${securityModel.token}'},
         ),
       );
-
-      return {
-        'success': response.data['success'],
-        'fullName': response.data['parentInfo']['fullName']
-      };
-    } on DioException catch (e) {
-      throw Exception(
-          e.response?.data['message'] ?? 'Error con el pin ingresado');
+      final data = response.data;
+      if (data is Map && data['success'] == true) {
+        final parentInfo = data['parentInfo'];
+        final fullName =
+            parentInfo is Map ? parentInfo['fullName']?.toString() ?? '' : '';
+        return {
+          'success': true,
+          'fullName': fullName,
+        };
+      }
+      throw const AppException(
+        kind: AppErrorKind.validation,
+        userMessage: 'El PIN ingresado no es correcto.',
+      );
+    } catch (e) {
+      throw AppErrorMapper.fromError(
+        e,
+        isPinFlow: true,
+        fallbackMessage: 'El PIN ingresado no es correcto.',
+      );
     }
   }
 
@@ -67,23 +101,19 @@ class AuthRemoteDataSource {
         data: {'emailAccount': email},
       );
 
-      if (response.statusCode == 201) {
+      if (response.statusCode == 200 || response.statusCode == 201) {
         return;
-      } else {
-        throw Exception('Error al recuperar la cuenta');
       }
-    } on DioException catch (e) {
-      final responseData = e.response?.data;
-
-      if (responseData != null &&
-          responseData['errors'] is List &&
-          responseData['errors'].isNotEmpty) {
-        final firstError = responseData['errors'][0];
-        final message = firstError['msg'] ?? 'Error desconocido';
-        throw Exception(message);
-      }
-
-      throw Exception('Error de red al actualizar la actividad');
+      throw const AppException(
+        kind: AppErrorKind.service,
+        userMessage: 'No pudimos procesar la recuperación de tu cuenta.',
+      );
+    } catch (e) {
+      throw AppErrorMapper.fromError(
+        e,
+        fallbackMessage:
+            'No pudimos enviar el correo de recuperación. Intenta de nuevo.',
+      );
     }
   }
 
@@ -92,34 +122,23 @@ class AuthRemoteDataSource {
       final response = await dio.post(
         ApiConstants.sendPinByEmailEndpoint,
         options: Options(
-          headers: {
-            'Authorization': 'Bearer $token',
-          },
+          headers: {'Authorization': 'Bearer $token'},
         ),
       );
 
-      if (response.statusCode == 201) {
+      if (response.statusCode == 200 || response.statusCode == 201) {
         return;
-      } else {
-        throw Exception('Error al enviar el PIN por correo electrónico');
       }
-    } on DioException catch (e) {
-      final data = e.response?.data;
-
-      String errorMessage = 'Error desconocido al enviar el PIN';
-
-      if (data is Map<String, dynamic>) {
-        if (data.containsKey('error')) {
-          errorMessage = data['error'];
-        } else if (data.containsKey('message')) {
-          errorMessage = data['message'];
-        } else if (data.containsKey('errors') && data['errors'] is List) {
-          final List errorsList = data['errors'];
-          errorMessage = errorsList.map((e) => e['msg']).join('\n');
-        }
-      }
-
-      throw Exception(errorMessage);
+      throw const AppException(
+        kind: AppErrorKind.service,
+        userMessage: 'No pudimos enviar el PIN a tu correo.',
+      );
+    } catch (e) {
+      throw AppErrorMapper.fromError(
+        e,
+        fallbackMessage:
+            'No pudimos enviar el PIN por correo en este momento.',
+      );
     }
   }
 
@@ -129,12 +148,21 @@ class AuthRemoteDataSource {
         ApiConstants.authGoogleEndpoint,
         data: {'idToken': googleToken},
       );
-      return {
-        'token': response.data['data']['token'],
-      };
-    } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ??
-          'Error en la autenticación con Google');
+      final data = response.data;
+      final inner = data is Map ? data['data'] : null;
+      final token = inner is Map ? inner['token'] : null;
+      if (token is! String || token.isEmpty) {
+        throw const AppException(
+          kind: AppErrorKind.service,
+          userMessage: 'No pudimos autenticar tu cuenta de Google.',
+        );
+      }
+      return {'token': token};
+    } catch (e) {
+      throw AppErrorMapper.fromError(
+        e,
+        fallbackMessage: 'No pudimos continuar con Google. Intenta de nuevo.',
+      );
     }
   }
 }

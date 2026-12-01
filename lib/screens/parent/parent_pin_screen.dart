@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:animate_do/animate_do.dart';
+import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/features/api/data/bloc/security_pin/security_pin_bloc.dart';
 import 'package:tekko/features/api/data/models/security_model.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
@@ -19,6 +20,8 @@ class _ParentPinScreenState extends State<ParentPinScreen> {
   final TextEditingController _pinController = TextEditingController();
   bool _isLoading = false;
   bool _isResending = false;
+  bool _obscurePin = true;
+  String? _pinError;
 
   @override
   void dispose() {
@@ -28,26 +31,29 @@ class _ParentPinScreenState extends State<ParentPinScreen> {
 
   Future<void> _accessParent() async {
     if (_isLoading) return;
-    setState(() => _isLoading = true);
-
-    if (_pinController.text.isEmpty) {
-      setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('⚠️ Por favor complete el campo PIN.'),
-          backgroundColor: Colors.orange,
-          duration: Duration(seconds: 1),
-        ),
-      );
+    final pin = _pinController.text.trim();
+    if (pin.isEmpty) {
+      setState(() => _pinError = 'Ingresa tu PIN de acceso');
       return;
     }
 
-    final token = await StorageUtils.getString('token');
-    final accessParent = SecurityModel(pin: _pinController.text, token: token!);
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _pinError = null;
+      _isLoading = true;
+    });
 
-    context
-        .read<SecurityPinBloc>()
-        .add(SecurityPinRequested(securityModel: accessParent));
+    final token = await StorageUtils.getString('token');
+    if (!mounted || token == null) {
+      if (mounted) setState(() => _isLoading = false);
+      return;
+    }
+
+    context.read<SecurityPinBloc>().add(
+          SecurityPinRequested(
+            securityModel: SecurityModel(pin: pin, token: token),
+          ),
+        );
   }
 
   Future<void> _resendPin() async {
@@ -56,39 +62,11 @@ class _ParentPinScreenState extends State<ParentPinScreen> {
 
     try {
       final token = await StorageUtils.getString('token');
-      if (token == null) throw Exception('Token no encontrado');
+      if (!mounted || token == null) return;
 
-      context
-          .read<SecurityPinBloc>()
-          .add(SendSecurityPinRequested(token: token, email: widget.email));
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Se ha reenviado tu PIN al correo registrado."),
-          backgroundColor: Colors.green,
-        ),
-      );
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: Colors.red[600],
-          content: Row(
-            children: [
-              const Icon(Icons.error_outline, color: Colors.white),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  "No se ha podido reenviar el PIN: ${e.toString()}",
-                  style: const TextStyle(color: Colors.white),
-                ),
-              ),
-            ],
-          ),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          margin: const EdgeInsets.all(16),
-        ),
-      );
+      context.read<SecurityPinBloc>().add(
+            SendSecurityPinRequested(token: token, email: widget.email),
+          );
     } finally {
       await Future.delayed(const Duration(seconds: 4));
       if (mounted) setState(() => _isResending = false);
@@ -100,188 +78,150 @@ class _ParentPinScreenState extends State<ParentPinScreen> {
     return BlocListener<SecurityPinBloc, SecurityPinState>(
       listener: (context, state) {
         if (state is SecurityPinSuccess) {
-          if (mounted) context.goNamed('adminHome');
-        } else if (state is SecurityPinError) {
           setState(() => _isLoading = false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              backgroundColor: Colors.red[600],
-              content: Row(
-                children: [
-                  const Icon(Icons.error_outline, color: Colors.white),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      state.message,
-                      style: const TextStyle(color: Colors.white),
-                    ),
-                  ),
-                ],
-              ),
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8)),
-              margin: const EdgeInsets.all(16),
-            ),
-          );
+          context.goNamed('adminHome');
+        } else if (state is SecurityPinError) {
+          setState(() {
+            _isLoading = false;
+            _pinError = state.message;
+          });
+        } else if (state is SendPinSecuritySuccess) {
+          TekkoTopNotice.success(context, state.message);
+        } else if (state is SendPinSecurityError) {
+          TekkoTopNotice.error(context, state.message);
         }
       },
       child: Scaffold(
-        backgroundColor: AppColors.softCream,
-        body: Stack(
+        backgroundColor: AppColors.brandCream,
+        body: Column(
           children: [
-            Positioned(
-              top: 40,
-              right: 20,
-              child: GestureDetector(
-                onTap: () => context.pop(),
-                child: const Icon(Icons.close,
-                    size: 28, color: AppColors.chocolateNewDark),
-              ),
+            const TekkoHeaderBar(
+              title: 'Modo Adulto',
+              subtitle: 'Acceso protegido por PIN',
+              showBack: true,
             ),
-            Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24.0),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    FadeInDown(
-                      duration: const Duration(milliseconds: 800),
-                      child: const Text(
-                        "🔑 Modo Padres",
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.chocolateNewDark,
-                        ),
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: Container(
+                    constraints: const BoxConstraints(maxWidth: 400),
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceWarm,
+                      borderRadius: BorderRadius.circular(26),
+                      border: Border.all(
+                        color: AppColors.borderSoft,
+                        width: 1.4,
                       ),
+                      boxShadow: [
+                        BoxShadow(
+                          color:
+                              AppColors.brandChocolate.withValues(alpha: 0.08),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 20),
-                    ElasticIn(
-                      duration: const Duration(milliseconds: 700),
-                      child: TextField(
-                        controller: _pinController,
-                        obscureText: true,
-                        decoration: InputDecoration(
-                          hintText: "PIN",
-                          filled: true,
-                          fillColor: Colors.white,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12.0),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 60,
+                          height: 60,
+                          decoration: BoxDecoration(
+                            color: AppColors.brandOrange.withValues(alpha: 0.3),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.lock_person_rounded,
+                            size: 30,
+                            color: AppColors.brandChocolate,
                           ),
                         ),
-                        keyboardType: TextInputType.text,
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                    const SizedBox(height: 30),
-
-                    /// 🔥 Reemplazo del card por contenedor animado y moderno
-                    FadeInUp(
-                      duration: const Duration(milliseconds: 900),
-                      child: Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [
-                              Color(0xFFFFEFD5), // tono crema suave
-                              Color(0xFFFFDAB9), // durazno claro
-                            ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Ingresa tu PIN',
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary,
                           ),
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black12,
-                              blurRadius: 8,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
                         ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Pulse(
-                              duration: const Duration(seconds: 2),
-                              infinite: true,
-                              child: const Icon(Icons.info_outline,
-                                  color: AppColors.chocolateNewDark, size: 28),
-                            ),
-                            const SizedBox(width: 12),
-                            const Expanded(
-                              child: Text(
-                                '🔒 ¿Es tu primer ingreso?\nRevisá tu correo electrónico asociado. Tu PIN fue enviado cuando se creó tu cuenta.',
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  color: AppColors.chocolateNewDark,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 16),
-                    FadeInUp(
-                      delay: const Duration(milliseconds: 500),
-                      child: TextButton(
-                        onPressed: _isResending ? null : _resendPin,
-                        child: _isResending
-                            ? const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: AppColors.chocolateNewDark,
-                                    ),
-                                  ),
-                                  SizedBox(width: 8),
-                                  Text('Reenviando PIN...'),
-                                ],
-                              )
-                            : const Text(
-                                '¿Olvidaste tu PIN? Reenviar',
-                                style: TextStyle(
-                                  color: AppColors.chocolateNewDark,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                      ),
-                    ),
-                    const SizedBox(height: 30),
-
-                    /// Botón animado
-                    ZoomIn(
-                      duration: const Duration(milliseconds: 600),
-                      child: ElevatedButton(
-                        key: ValueKey(_isLoading),
-                        onPressed: _accessParent,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.chocolateNewDark,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14.0),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Si es tu primer ingreso, revisa el correo con el que creaste la cuenta.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 14,
+                            height: 1.35,
+                            color: AppColors.textSecondary,
                           ),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 60, vertical: 14.0),
-                          elevation: 4,
                         ),
-                        child: Text(
-                          _isLoading ? 'Ingresando...' : 'Ingresar',
+                        const SizedBox(height: 20),
+                        TextField(
+                          controller: _pinController,
+                          obscureText: _obscurePin,
+                          textAlign: TextAlign.center,
+                          onChanged: (_) {
+                            if (_pinError != null) {
+                              setState(() => _pinError = null);
+                            }
+                          },
                           style: const TextStyle(
-                            color: AppColors.textColor,
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 4,
+                            color: AppColors.textPrimary,
+                          ),
+                          decoration: InputDecoration(
+                            hintText: '••••',
+                            errorText: _pinError,
+                            errorMaxLines: 2,
+                            suffixIcon: IconButton(
+                              tooltip: _obscurePin
+                                  ? 'Mostrar PIN'
+                                  : 'Ocultar PIN',
+                              icon: Icon(
+                                _obscurePin
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
+                              onPressed: () =>
+                                  setState(() => _obscurePin = !_obscurePin),
+                            ),
+                          ),
+                          onSubmitted: (_) => _accessParent(),
+                        ),
+                        const SizedBox(height: 20),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            onPressed: _isLoading ? null : _accessParent,
+                            child: _isLoading
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Text('Ingresar al Panel'),
                           ),
                         ),
-                      ),
+                        const SizedBox(height: 10),
+                        TextButton(
+                          onPressed: _isResending ? null : _resendPin,
+                          child: Text(
+                            _isResending
+                                ? 'Reenviando PIN...'
+                                : '¿Olvidaste tu PIN? Reenviar al correo',
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),

@@ -1,76 +1,51 @@
-import 'package:curved_navigation_bar/curved_navigation_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:tekko/styles/app_colors.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:tekko/components/common/tekko_bottom_nav_bar.dart';
 
 class NavigationAdminWrapper extends StatelessWidget {
   const NavigationAdminWrapper({super.key});
 
+  static const List<TekkoNavDestination> _destinations = [
+    TekkoNavDestination(
+      route: '/adminHome',
+      label: 'Inicio',
+      icon: HugeIcons.strokeRoundedHome01,
+    ),
+    TekkoNavDestination(
+      route: '/adminTask',
+      label: 'Tareas',
+      icon: HugeIcons.strokeRoundedMath,
+    ),
+    TekkoNavDestination(
+      route: '/adminMaps',
+      label: 'Mapas',
+      icon: HugeIcons.strokeRoundedMapsGlobal01,
+    ),
+    TekkoNavDestination(
+      route: '/adminBooks',
+      label: 'Libros',
+      icon: HugeIcons.strokeRoundedBookOpen02,
+    ),
+    TekkoNavDestination(
+      route: '/adminHelp',
+      label: 'Apoyo',
+      icon: HugeIcons.strokeRoundedHealtcare,
+    ),
+    TekkoNavDestination(
+      route: '/adminSettings',
+      label: 'Ajustes',
+      icon: HugeIcons.strokeRoundedSettings01,
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    // Obtener el nombre de la ruta actual
-    final currentRouteName = GoRouterState.of(context).uri.path;
-
-    // Mapa de nombres de rutas e índices
-    final Map<String, int> routesIndex = {
-      '/adminHome': 0,
-      '/adminTask': 1,
-      '/adminMaps': 2,
-      '/adminBooks': 3,
-      '/adminHelp': 4,
-      '/adminSettings': 5,
-    };
-
-    // Obtener el índice correspondiente al nombre de la ruta actual
-    final currentIndex = routesIndex[currentRouteName] ?? 0;
-
-    return Container(
-      color: AppColors.softCreamDark,
-      child: SafeArea(
-        top: false,
-        bottom: true,
-        child: CurvedNavigationBar(
-          backgroundColor: AppColors.softCream,
-          color: AppColors.softCreamDark,
-          buttonBackgroundColor: Colors.white,
-          animationDuration: const Duration(milliseconds: 300),
-          index: currentIndex, // Índice de la ruta actual
-          items: [
-            const HugeIcon(
-              icon: HugeIcons.strokeRoundedHome01,
-              color: AppColors.chocolateNewDark,
-              size: 27.0,
-            ),
-            const HugeIcon(
-              icon: HugeIcons.strokeRoundedMath,
-              color: AppColors.chocolateNewDark,
-              size: 27.0,
-            ),
-            HugeIcon(
-                icon: HugeIcons.strokeRoundedMapsGlobal01,
-                color: AppColors.chocolateNewDark,
-                size: 27.0),
-            HugeIcon(
-                icon: HugeIcons.strokeRoundedBookOpen02,
-                color: AppColors.chocolateNewDark,
-                size: 27.0),
-            HugeIcon(
-                icon: HugeIcons.strokeRoundedHealtcare,
-                color: AppColors.chocolateNewDark,
-                size: 27.0),
-            HugeIcon(
-                icon: HugeIcons.strokeRoundedSettings01,
-                color: AppColors.chocolateNewDark,
-                size: 27.0),
-          ],
-          onTap: (index) {
-            // Lista de rutas por índice
-            final routes = routesIndex.keys.toList();
-            context.go(routes[index]); // Navegar a la ruta correspondiente
-          },
-        ),
-      ),
+    final currentPath = GoRouterState.of(context).uri.path;
+    return TekkoBottomNavBar(
+      destinations: _destinations,
+      currentPath: currentPath,
+      onRouteSelected: (route) => context.go(route),
     );
   }
 }

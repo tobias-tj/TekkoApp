@@ -1,10 +1,12 @@
 import 'dart:async';
+
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:tekko/features/api/data/models/security_model.dart';
 import 'package:tekko/features/api/domain/usecases/send_pin_by_email.dart';
 import 'package:tekko/features/api/domain/usecases/verify_security_pin.dart';
+import 'package:tekko/features/core/errors/app_error_mapper.dart';
 import 'package:tekko/features/services/firebase_message.dart';
 
 part 'security_pin_event.dart';
@@ -16,11 +18,11 @@ class SecurityPinBloc extends Bloc<SecurityPinEvent, SecurityPinState> {
   StreamSubscription? _pinSubscription;
   final FirebaseAnalytics analytics;
 
-  SecurityPinBloc(
-      {required this.verifySecurityPin,
-      required this.sendPinByEmail,
-      required this.analytics})
-      : super(SecurityPinInitial()) {
+  SecurityPinBloc({
+    required this.verifySecurityPin,
+    required this.sendPinByEmail,
+    required this.analytics,
+  }) : super(SecurityPinInitial()) {
     on<SecurityPinRequested>(_onVerifySecurityPin);
     on<SendSecurityPinRequested>(_onSenPinSecurity);
   }
@@ -33,24 +35,26 @@ class SecurityPinBloc extends Bloc<SecurityPinEvent, SecurityPinState> {
 
     try {
       await _pinSubscription?.cancel();
-
       final result = await verifySecurityPin.call(event.securityModel);
 
       if (result['success'] == true) {
-        emit(SecurityPinSuccess(
-          fullName: result['fullName'] as String,
-        ));
+        emit(SecurityPinSuccess(fullName: result['fullName'] as String));
       } else {
-        emit(SecurityPinError(
-          message: result['message']?.toString() ?? 'PIN verification failed',
-        ));
+        emit(
+          const SecurityPinError(
+            message: 'El PIN ingresado no es correcto.',
+          ),
+        );
       }
     } catch (e) {
-      emit(SecurityPinError(
-        message: e.toString().contains('Exception:')
-            ? e.toString().split('Exception:')[1].trim()
-            : 'An unexpected error occurred',
-      ));
+      emit(
+        SecurityPinError(
+          message: AppErrorMapper.messageFrom(
+            e,
+            fallback: 'El PIN ingresado no es correcto.',
+          ),
+        ),
+      );
     }
   }
 
@@ -62,23 +66,26 @@ class SecurityPinBloc extends Bloc<SecurityPinEvent, SecurityPinState> {
 
     try {
       await sendPinByEmail(event.token);
-      await analytics.logEvent(
-        name: 'resend_security_pin_requested',
-      );
+      await analytics.logEvent(name: 'resend_security_pin_requested');
 
       await FirebaseMessageService.showLocalNotification(
-        title: '¡Tu PIN fue restablecido! 🔑',
-        body: 'Enviamos tu nuevo PIN a ${event.email}.',
+        title: 'PIN enviado a tu correo',
+        body: 'Revisa tu bandeja de entrada para ingresar al Modo Adulto.',
       );
-      emit(SendPinSecuritySuccess(
-        message: "Se ha restablecido el PIN y enviado al correo electrónico",
-      ));
+      emit(
+        const SendPinSecuritySuccess(
+          message: 'Enviamos tu PIN al correo registrado.',
+        ),
+      );
     } catch (e) {
-      emit(SendPinSecurityError(
-        message: e.toString().contains('Exception:')
-            ? e.toString().split('Exception:')[1].trim()
-            : 'An unexpected error occurred',
-      ));
+      emit(
+        SendPinSecurityError(
+          message: AppErrorMapper.messageFrom(
+            e,
+            fallback: 'No pudimos reenviar el PIN en este momento.',
+          ),
+        ),
+      );
     }
   }
 

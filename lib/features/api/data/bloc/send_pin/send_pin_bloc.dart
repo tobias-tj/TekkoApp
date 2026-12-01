@@ -2,6 +2,7 @@ import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:tekko/features/api/domain/usecases/send_pin_by_email.dart';
+import 'package:tekko/features/core/errors/app_error_mapper.dart';
 
 part 'send_pin_event.dart';
 part 'send_pin_state.dart';
@@ -23,19 +24,21 @@ class SendPinBloc extends Bloc<SendPinEvent, SendPinState> {
 
     try {
       await sendPinByEmail(event.token);
-
-      /// 🔹 Track en Firebase
-      await analytics.logEvent(
-        name: 'send_pin_requested',
+      await analytics.logEvent(name: 'send_pin_requested');
+      emit(
+        const SendPinSuccess(
+          message: 'Enviamos tu PIN de seguridad al correo registrado.',
+        ),
       );
-      emit(SendPinSuccess(
-          message: 'Se ha enviado el PIN al correo electrónico'));
     } catch (e) {
-      emit(SendPinError(
-        error: e.toString().contains('Exception:')
-            ? e.toString().split('Exception:')[1].trim()
-            : 'An unexpected error occurred',
-      ));
+      emit(
+        SendPinError(
+          error: AppErrorMapper.messageFrom(
+            e,
+            fallback: 'No pudimos enviar el PIN por correo.',
+          ),
+        ),
+      );
     }
   }
 }

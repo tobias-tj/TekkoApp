@@ -1,9 +1,9 @@
-import 'package:animate_do/animate_do.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:tekko/components/common/tekko_confirm_dialog.dart';
 import 'package:tekko/features/api/data/bloc/book/book_bloc.dart';
 import 'package:tekko/features/api/data/models/get_book_dto.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
@@ -24,25 +24,30 @@ class _BookCardParentState extends State<BookCardParent> {
   bool isOpening = false;
   bool isToggling = false;
 
-  // ---------------------------------------------------------------
-  //                      ACCIÓN: VER LIBRO
-  // ---------------------------------------------------------------
+  @override
+  void dispose() {
+    _interstitialAd?.dispose();
+    super.dispose();
+  }
+
   void _onViewBook() {
-    if (isOpening) return;
-    if (AdLock.isShowingAd) return; // ⛔ Previene abrir otros libros
+    if (isOpening || AdLock.isShowingAd) return;
 
     setState(() => isOpening = true);
-    AdLock.isShowingAd = true; // 🔐 BLOQUEO GLOBAL
+    AdLock.isShowingAd = true;
 
     _loadAndShowInterstitial(() {
+      if (!mounted) {
+        AdLock.isShowingAd = false;
+        return;
+      }
       setState(() => isOpening = false);
-      AdLock.isShowingAd = false; // 🔓 DESBLOQUEO GLOBAL
-
+      AdLock.isShowingAd = false;
       context.push('/bookRender', extra: widget.book.libroId);
     });
   }
 
-  void _loadAndShowInterstitial(Function afterAd) {
+  void _loadAndShowInterstitial(VoidCallback afterAd) {
     InterstitialAd.load(
       adUnitId: AdHelper.interstitialAdUnitId,
       request: const AdRequest(),
@@ -50,25 +55,24 @@ class _BookCardParentState extends State<BookCardParent> {
         onAdLoaded: (ad) {
           _interstitialAd = ad;
           _interstitialAd!.setImmersiveMode(true);
-
           _interstitialAd!.fullScreenContentCallback =
               FullScreenContentCallback(
             onAdDismissedFullScreenContent: (ad) {
               ad.dispose();
-              AdLock.isShowingAd = false; // 🔓
+              AdLock.isShowingAd = false;
               afterAd();
             },
-            onAdFailedToShowFullScreenContent: (ad, error) {
-              setState(() => isOpening = false);
+            onAdFailedToShowFullScreenContent: (ad, _) {
+              if (mounted) setState(() => isOpening = false);
               ad.dispose();
-              afterAd(); // Si falla igual seguimos
+              AdLock.isShowingAd = false;
+              afterAd();
             },
           );
-
           _interstitialAd!.show();
         },
-        onAdFailedToLoad: (error) {
-          setState(() => isOpening = false);
+        onAdFailedToLoad: (_) {
+          if (mounted) setState(() => isOpening = false);
           AdLock.isShowingAd = false;
           afterAd();
         },
@@ -76,272 +80,217 @@ class _BookCardParentState extends State<BookCardParent> {
     );
   }
 
-  // ---------------------------------------------------------------
-  //         ACCIÓN: MOSTRAR / OCULTAR LIBRO (CON INTERSTITIAL)
-  // ---------------------------------------------------------------
-
-  void _loadAdBeforeDialog(Function afterAd) {
-    InterstitialAd.load(
-      adUnitId: AdHelper.interstitialAdUnitId,
-      request: const AdRequest(),
-      adLoadCallback: InterstitialAdLoadCallback(
-        onAdLoaded: (ad) {
-          _interstitialAd = ad;
-          _interstitialAd!.setImmersiveMode(true);
-
-          _interstitialAd!.fullScreenContentCallback =
-              FullScreenContentCallback(
-            onAdDismissedFullScreenContent: (ad) {
-              ad.dispose();
-              afterAd();
-            },
-            onAdFailedToShowFullScreenContent: (ad, error) {
-              ad.dispose();
-              afterAd(); // Si falla, igualmente seguimos
-            },
-          );
-
-          _interstitialAd!.show();
-        },
-        onAdFailedToLoad: (error) {
-          // Si no carga el anuncio igual abrimos el diálogo
-          afterAd();
-        },
-      ),
-    );
-  }
-
   void _toggleVisibility() {
-    if (AdLock.isShowingAd) return;
-    if (isToggling) return;
+    if (AdLock.isShowingAd || isToggling) return;
 
     setState(() => isToggling = true);
     AdLock.isShowingAd = true;
 
-    _loadAdBeforeDialog(() {
+    _loadAndShowInterstitial(() {
+      if (!mounted) {
+        AdLock.isShowingAd = false;
+        return;
+      }
       setState(() => isToggling = false);
       AdLock.isShowingAd = false;
-
       _showVisibilityConfirmDialog(widget.book);
     });
   }
 
-  // ---------------------------------------------------------------
-  //                        DIALOG DE CONFIRMACIÓN
-  // ---------------------------------------------------------------
-  void _showVisibilityConfirmDialog(Books book) {
+  Future<void> _showVisibilityConfirmDialog(Books book) async {
     final isVisible = book.isVisible;
-
-    showDialog(
+    final confirmed = await showTekkoConfirmDialog(
       context: context,
-      builder: (context) {
-        return Dialog(
-          backgroundColor: Colors.transparent,
-          child: FadeInDown(
-            child: Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: AppColors.cardBackgroundSoft,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    isVisible ? Icons.visibility_off : Icons.visibility,
-                    size: 45,
-                    color: AppColors.chocolateNewDark,
-                  ),
-                  const SizedBox(height: 15),
-                  Text(
-                    isVisible ? "¿Ocultar libro?" : "¿Mostrar libro?",
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 15),
-                  Text(
-                    isVisible
-                        ? "Tu hijo dejará de ver este libro."
-                        : "Tu hijo podrá ver este libro.",
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 25),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => Navigator.pop(context),
-                          child: const Text("Cancelar"),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor:
-                                isVisible ? Colors.red : Colors.green,
-                          ),
-                          onPressed: () async {
-                            Navigator.pop(context); // cerrar dialog
-
-                            final token = await StorageUtils.getString('token');
-
-                            // → MOSTRAR ANUNCIO ANTES DE LA ACCIÓN
-
-                            if (isVisible) {
-                              context.read<BookBloc>().add(
-                                    CreateBlockBookRequested(
-                                      token: token!,
-                                      bookId: book.libroId,
-                                    ),
-                                  );
-                            } else {
-                              context.read<BookBloc>().add(
-                                    DeleteBlockBookRequested(
-                                      token: token!,
-                                      bookId: book.libroId,
-                                    ),
-                                  );
-                            }
-                          },
-                          child: Text(
-                            isVisible ? "Ocultar" : "Mostrar",
-                            style: const TextStyle(color: Colors.white),
-                          ),
-                        ),
-                      ),
-                    ],
-                  )
-                ],
-              ),
-            ),
-          ),
-        );
-      },
+      title: isVisible ? '¿Ocultar libro?' : '¿Mostrar libro?',
+      message: isVisible
+          ? 'Tu hijo dejará de ver «${book.titulo}» en su biblioteca.'
+          : 'Tu hijo volverá a ver «${book.titulo}» en su biblioteca.',
+      confirmLabel: isVisible ? 'Ocultar' : 'Mostrar',
+      icon: isVisible
+          ? Icons.visibility_off_rounded
+          : Icons.visibility_rounded,
+      isDestructive: isVisible,
     );
+
+    if (!confirmed || !mounted) return;
+
+    final token = await StorageUtils.getString('token');
+    if (!mounted || token == null) return;
+
+    if (isVisible) {
+      context.read<BookBloc>().add(
+            CreateBlockBookRequested(token: token, bookId: book.libroId),
+          );
+    } else {
+      context.read<BookBloc>().add(
+            DeleteBlockBookRequested(token: token, bookId: book.libroId),
+          );
+    }
   }
 
-  // ---------------------------------------------------------------
-  //                            UI
-  // ---------------------------------------------------------------
   @override
   Widget build(BuildContext context) {
     final book = widget.book;
     final isVisible = book.isVisible;
 
-    return Card(
-      elevation: 5,
-      color: AppColors.cardBackgroundSoft,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Image.network(
-                book.portada,
-                width: 90,
-                height: 130,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Image.asset(
-                  'assets/images/iconTitleDog.png',
-                  width: 90,
-                  height: 130,
-                  fit: BoxFit.cover,
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceWarm,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.borderSoft, width: 1.4),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.brandChocolate.withValues(alpha: 0.06),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: Image.network(
+              book.portada,
+              width: 96,
+              height: 140,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => Container(
+                width: 96,
+                height: 140,
+                color: AppColors.brandOrange.withValues(alpha: 0.3),
+                alignment: Alignment.center,
+                child: const Icon(
+                  Icons.menu_book_rounded,
+                  size: 36,
+                  color: AppColors.brandChocolate,
                 ),
               ),
             ),
-            const SizedBox(width: 15),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          book.titulo,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        book.titulo,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
                         ),
                       ),
-                      GestureDetector(
+                    ),
+                    const SizedBox(width: 6),
+                    Tooltip(
+                      message: isVisible
+                          ? 'Visible para el niño (toca para ocultar)'
+                          : 'Oculto para el niño (toca para mostrar)',
+                      child: InkWell(
                         onTap: isToggling ? null : _toggleVisibility,
-                        child: isToggling
-                            ? SizedBox(
-                                height: 22,
-                                width: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: isVisible ? Colors.green : Colors.red,
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isVisible
+                                ? AppColors.successBg
+                                : AppColors.dangerBg,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: isToggling
+                              ? const SizedBox(
+                                  height: 16,
+                                  width: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: AppColors.brandChocolate,
+                                  ),
+                                )
+                              : Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      isVisible
+                                          ? Icons.visibility_rounded
+                                          : Icons.visibility_off_rounded,
+                                      size: 16,
+                                      color: isVisible
+                                          ? AppColors.successGreen
+                                          : AppColors.dangerRed,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      isVisible ? 'Visible' : 'Oculto',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: isVisible
+                                            ? AppColors.successGreen
+                                            : AppColors.dangerRed,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              )
-                            : Icon(
-                                isVisible
-                                    ? Icons.visibility
-                                    : Icons.visibility_off,
-                                color: isVisible ? Colors.green : Colors.red,
-                                size: 24,
-                              ),
+                        ),
                       ),
-                    ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  book.descripcion,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    height: 1.35,
+                    color: AppColors.textSecondary,
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    book.descripcion,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 12),
-                  ElevatedButton(
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
                     onPressed: isOpening ? null : _onViewBook,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.chocolateNewDark,
+                      minimumSize: const Size(0, 44),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
-                    child: isOpening
-                        ? Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: const [
-                              SizedBox(
-                                height: 18,
-                                width: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              SizedBox(width: 10),
-                              Text(
-                                "Abriendo libro...",
-                                style: TextStyle(color: Colors.white),
-                              ),
-                            ],
+                    icon: isOpening
+                        ? const SizedBox(
+                            height: 16,
+                            width: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
                           )
-                        : Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: const [
-                              HugeIcon(
-                                icon: HugeIcons.strokeRoundedArrowRight01,
-                                color: AppColors.textColor,
-                              ),
-                              SizedBox(width: 6),
-                              Text(
-                                "Ver Libro",
-                                style: TextStyle(color: AppColors.textColor),
-                              ),
-                            ],
+                        : const HugeIcon(
+                            icon: HugeIcons.strokeRoundedBookOpen02,
+                            color: AppColors.brandOrange,
+                            size: 18,
                           ),
-                  )
-                ],
-              ),
+                    label: Text(isOpening ? 'Abriendo...' : 'Revisar libro'),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

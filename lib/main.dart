@@ -60,7 +60,7 @@ import 'package:tekko/features/api/domain/usecases/verify_security_pin.dart';
 import 'package:tekko/features/core/network/dio_client.dart';
 import 'package:tekko/features/services/app_version_services.dart';
 import 'package:tekko/features/services/firebase_message.dart';
-import 'package:tekko/styles/app_colors.dart';
+import 'package:tekko/styles/app_theme.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 final FirebaseAnalytics analytics = FirebaseAnalytics.instance;
@@ -292,12 +292,7 @@ final class MainApp extends StatelessWidget {
             Locale('es', 'PY'),
             Locale('es'),
           ],
-          theme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: AppColors.cardBackgroundSoft,
-            ),
-            useMaterial3: true,
-          ),
+          theme: AppTheme.lightTheme,
         ),
       ),
     );

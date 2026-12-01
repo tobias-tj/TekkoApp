@@ -4,6 +4,8 @@ import 'package:tekko/features/api/data/models/filter_activity_dto.dart';
 import 'package:tekko/features/api/data/models/form_activity_model.dart';
 import 'package:tekko/features/api/data/models/get_task_dto.dart';
 import 'package:tekko/features/core/constants/api_constants.dart';
+import 'package:tekko/features/core/errors/app_error_mapper.dart';
+import 'package:tekko/features/core/errors/app_exception.dart';
 
 class ParentRemoteDatasource {
   final Dio dio;
@@ -16,81 +18,111 @@ class ParentRemoteDatasource {
         ApiConstants.createActivityEndpoint,
         data: model.toJson(),
         options: Options(
-          headers: {
-            'Authorization': 'Bearer ${model.token}',
-          },
+          headers: {'Authorization': 'Bearer ${model.token}'},
         ),
       );
 
-      return {
-        'message': response.data['message'],
-        'activityId': response.data['data']['activityId'],
-        'activityDetailId': response.data['data']['activityDetailId'],
-      };
-    } on DioException catch (e) {
-      throw Exception(
-          e.response?.data['message'] ?? 'Error intentando crear actividad');
+      final body = response.data;
+      final data = body is Map ? body['data'] : null;
+      if (data is Map &&
+          data['activityId'] != null &&
+          data['activityDetailId'] != null) {
+        return {
+          'message': 'Actividad asignada con éxito',
+          'activityId': data['activityId'],
+          'activityDetailId': data['activityDetailId'],
+        };
+      }
+      throw const AppException(
+        kind: AppErrorKind.service,
+        userMessage: 'No pudimos crear la actividad.',
+      );
+    } catch (e) {
+      throw AppErrorMapper.fromError(
+        e,
+        fallbackMessage: 'No pudimos crear la actividad. Intenta de nuevo.',
+      );
     }
   }
 
   Future<List<FilterActivityDto>> getActivities(
-      String dateFilter, String token, String? statusFilter) async {
+    String dateFilter,
+    String token,
+    String? statusFilter,
+  ) async {
     try {
-      final response = await dio.get(
-          statusFilter != null
-              ? ('${ApiConstants.getActivityEndpoint}/?dateFilter=$dateFilter&statusFilter=$statusFilter')
-              : ('${ApiConstants.getActivityEndpoint}/?dateFilter=$dateFilter'),
-          options: Options(
-            headers: {
-              'Authorization': 'Bearer $token',
-            },
-          ));
+      final url = statusFilter != null
+          ? '${ApiConstants.getActivityEndpoint}/?dateFilter=$dateFilter&statusFilter=$statusFilter'
+          : '${ApiConstants.getActivityEndpoint}/?dateFilter=$dateFilter';
 
-      if (response.data['success'] == true) {
-        final List<dynamic> dataList = response.data['data'];
+      final response = await dio.get(
+        url,
+        options: Options(
+          headers: {'Authorization': 'Bearer $token'},
+        ),
+      );
+
+      final body = response.data;
+      if (body is Map && body['success'] == true) {
+        final List<dynamic> dataList = body['data'] as List<dynamic>;
 
         return dataList
-            .map((data) => FilterActivityDto(
-                  activityDetailId: data['activity_detail_id'] as int,
-                  startActivityTime: data['start_activity_time'] as String,
-                  expirationActivityTime:
-                      data['expiration_activity_time'] as String,
-                  titleActivity: data['title_activity'] as String,
-                  descriptionActivity: data['description_activity'] as String,
-                  experienceActivity: data['experience_activity'] as int,
-                  activityId: data['activity_id'] as int,
-                  status: data['status'] as String,
-                ))
+            .map(
+              (data) => FilterActivityDto(
+                activityDetailId: data['activity_detail_id'] as int,
+                startActivityTime: data['start_activity_time'] as String,
+                expirationActivityTime:
+                    data['expiration_activity_time'] as String,
+                titleActivity: data['title_activity'] as String,
+                descriptionActivity: data['description_activity'] as String,
+                experienceActivity: data['experience_activity'] as int,
+                activityId: data['activity_id'] as int,
+                status: data['status'] as String,
+              ),
+            )
             .toList();
-      } else {
-        throw Exception(response.data['message'] ?? 'Error desconocido');
       }
-    } on DioException catch (e) {
-      throw Exception(
-          e.response?.data['message'] ?? 'Error obteniendo actividades');
+      throw const AppException(
+        kind: AppErrorKind.service,
+        userMessage: 'No pudimos cargar las actividades.',
+      );
+    } catch (e) {
+      throw AppErrorMapper.fromError(
+        e,
+        fallbackMessage: 'No pudimos cargar las actividades.',
+      );
     }
   }
 
   Future<Map<String, dynamic>> createTask(
-      CreateTaskModel createTaskModel) async {
+    CreateTaskModel createTaskModel,
+  ) async {
     try {
       final response = await dio.post(
         ApiConstants.createTasksEndpoint,
         data: createTaskModel.toJson(),
         options: Options(
-          headers: {
-            'Authorization': 'Bearer ${createTaskModel.token}',
-          },
+          headers: {'Authorization': 'Bearer ${createTaskModel.token}'},
         ),
       );
 
-      return {
-        'message': response.data['message'],
-        'taskId': response.data['data']['taskId']
-      };
-    } on DioException catch (e) {
-      throw Exception(
-          e.response?.data['message'] ?? 'Error intentando crear tarea');
+      final body = response.data;
+      final data = body is Map ? body['data'] : null;
+      if (data is Map && data['taskId'] != null) {
+        return {
+          'message': 'Tarea guardada exitosamente',
+          'taskId': data['taskId'],
+        };
+      }
+      throw const AppException(
+        kind: AppErrorKind.service,
+        userMessage: 'No pudimos crear la tarea.',
+      );
+    } catch (e) {
+      throw AppErrorMapper.fromError(
+        e,
+        fallbackMessage: 'No pudimos crear la tarea. Intenta nuevamente.',
+      );
     }
   }
 
@@ -99,15 +131,14 @@ class ParentRemoteDatasource {
       final response = await dio.get(
         ApiConstants.getTaskByKid,
         options: Options(
-          headers: {
-            'Authorization': 'Bearer $token',
-          },
+          headers: {'Authorization': 'Bearer $token'},
         ),
       );
-      if (response.data['success'] == true) {
-        final data = response.data['data'];
 
-        final int pendingTasks = data['pendingTasks'];
+      final body = response.data;
+      if (body is Map && body['success'] == true) {
+        final data = body['data'];
+        final int pendingTasks = data['pendingTasks'] as int;
         final List<Tasks> tasks = (data['tasks'] as List).map((task) {
           return Tasks(
             taskid: int.parse(task['taskid'].toString()),
@@ -123,12 +154,16 @@ class ParentRemoteDatasource {
         }).toList();
 
         return GetTaskDto(pendingTasks: pendingTasks, taskList: tasks);
-      } else {
-        throw Exception(response.data['message'] ?? 'Error desconocido');
       }
-    } on DioException catch (e) {
-      throw Exception(
-          e.response?.data['message'] ?? 'No se ha logrado obtener las tareas');
+      throw const AppException(
+        kind: AppErrorKind.service,
+        userMessage: 'No pudimos obtener las tareas.',
+      );
+    } catch (e) {
+      throw AppErrorMapper.fromError(
+        e,
+        fallbackMessage: 'No pudimos obtener las tareas.',
+      );
     }
   }
 
@@ -137,19 +172,24 @@ class ParentRemoteDatasource {
       final response = await dio.delete(
         ApiConstants.deleteTaskByKid,
         options: Options(
-          headers: {
-            'Authorization': 'Bearer $token',
-          },
+          headers: {'Authorization': 'Bearer $token'},
         ),
       );
 
-      if (response.data['success'] != true) {
-        throw Exception(
-            response.data['message'] ?? 'Error al eliminar la tarea');
+      final body = response.data;
+      if ((body is Map && body['success'] == true) ||
+          response.statusCode == 200) {
+        return;
       }
-    } on DioException catch (e) {
-      throw Exception(
-          e.response?.data['message'] ?? 'Error al eliminar la tarea');
+      throw const AppException(
+        kind: AppErrorKind.service,
+        userMessage: 'No pudimos eliminar las tareas.',
+      );
+    } catch (e) {
+      throw AppErrorMapper.fromError(
+        e,
+        fallbackMessage: 'No pudimos eliminar las tareas.',
+      );
     }
   }
 }

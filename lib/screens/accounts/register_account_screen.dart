@@ -1,17 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:tekko/components/button_intro.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:tekko/components/account/tekko_account_switch_pill.dart';
+import 'package:tekko/components/account/tekko_tactile_button.dart';
 import 'package:tekko/components/google_button.dart';
-import 'package:tekko/features/api/data/models/auth_model.dart';
+import 'package:tekko/components/input_account.dart';
+import 'package:tekko/components/tekko_account_page.dart';
 import 'package:tekko/features/api/data/bloc/auth_bloc.dart';
+import 'package:tekko/features/api/data/models/auth_model.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
 import 'package:tekko/styles/app_colors.dart';
-import 'package:tekko/components/input_account.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 
 class RegisterAccount extends StatefulWidget {
-  const RegisterAccount({super.key});
+  const RegisterAccount({
+    super.key,
+    required this.childName,
+    required this.childAge,
+  });
+
+  final String childName;
+  final int childAge;
 
   @override
   State<RegisterAccount> createState() => _RegisterAccountState();
@@ -23,6 +32,7 @@ class _RegisterAccountState extends State<RegisterAccount> {
   final _passwordController = TextEditingController();
 
   bool _isLoading = false;
+  String? _submitError;
 
   String? _nameError;
   String? _emailError;
@@ -31,7 +41,7 @@ class _RegisterAccountState extends State<RegisterAccount> {
   void _goToLogin() => context.goNamed('login');
 
   bool _isValidEmail(String email) {
-    final regex = RegExp(r'^[\w-.]+@([\w-]+\.)+[\w-]{2,4}$');
+    final regex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
     return regex.hasMatch(email);
   }
 
@@ -39,11 +49,13 @@ class _RegisterAccountState extends State<RegisterAccount> {
     if (_isLoading) return;
 
     setState(() {
-      _nameError =
-          _nameController.text.isEmpty ? 'El nombre es obligatorio' : null;
-      _emailError = _emailController.text.isEmpty
+      _nameError = _nameController.text.trim().isEmpty
+          ? 'El nombre es obligatorio'
+          : null;
+      _submitError = null;
+      _emailError = _emailController.text.trim().isEmpty
           ? 'El correo es obligatorio'
-          : !_isValidEmail(_emailController.text)
+          : !_isValidEmail(_emailController.text.trim())
               ? 'Correo inválido'
               : null;
       _passwordError = _passwordController.text.isEmpty
@@ -53,35 +65,38 @@ class _RegisterAccountState extends State<RegisterAccount> {
               : null;
     });
 
-    if (_nameError != null || _emailError != null || _passwordError != null)
+    if (_nameError != null || _emailError != null || _passwordError != null) {
       return;
+    }
 
+    FocusScope.of(context).unfocus();
     setState(() => _isLoading = true);
 
     try {
-      final nameKid = await StorageUtils.getString('userName') ?? '';
-      final ageKid = await StorageUtils.getInt('userAge') ?? 0;
-
       final authModel = AuthModel(
         fullNameParent: _nameController.text.trim(),
         email: _emailController.text.trim(),
         password: _passwordController.text,
-        nameKid: nameKid,
-        ageKid: ageKid,
+        nameKid: widget.childName,
+        ageKid: widget.childAge,
       );
 
       context.read<AuthBloc>().add(RegisterRequested(authModel: authModel));
-    } catch (e) {
-      setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: ${e.toString()}')),
-      );
+    } catch (_) {
+      setState(() {
+        _isLoading = false;
+        _submitError = 'No pudimos continuar. Intenta de nuevo.';
+      });
     }
   }
 
   Future<void> _registerWithGoogle() async {
+    if (_isLoading) return;
     try {
-      setState(() => _isLoading = true);
+      setState(() {
+        _isLoading = true;
+        _submitError = null;
+      });
 
       const scopes = [
         'https://www.googleapis.com/auth/userinfo.email',
@@ -95,24 +110,23 @@ class _RegisterAccountState extends State<RegisterAccount> {
       );
 
       final googleUser = await googleSignIn.authenticate(scopeHint: scopes);
-
       final googleAuthentication = googleUser.authentication;
-
       final idToken = googleAuthentication.idToken;
 
       if (idToken == null) {
-        throw Exception("Google no devolvió idToken");
+        throw Exception('Google no devolvió idToken');
       }
 
+      if (!mounted) return;
       context.read<AuthBloc>().add(
             RegisterWithGoogleRequested(idToken: idToken),
           );
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Error: $e")),
-      );
-    } finally {
-      setState(() => _isLoading = false);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _submitError = 'No pudimos continuar con Google. Intenta de nuevo.';
+      });
     }
   }
 
@@ -126,144 +140,195 @@ class _RegisterAccountState extends State<RegisterAccount> {
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
+    final ageLabel = widget.childAge == 1 ? '1 año' : '${widget.childAge} años';
 
     return BlocListener<AuthBloc, AuthState>(
-      listener: (context, state) {
+      listener: (context, state) async {
         if (state is AuthSuccess) {
-          StorageUtils.setString('token', state.token);
-          context.pushReplacement('/loading');
+          try {
+            await StorageUtils.setString('token', state.token);
+            if (!context.mounted) return;
+            context.goNamed('loading');
+          } catch (_) {
+            if (!mounted) return;
+            setState(() {
+              _isLoading = false;
+              _submitError = 'No pudimos guardar tu sesión. Intenta de nuevo.';
+            });
+          }
         } else if (state is AuthFailure) {
-          setState(() => _isLoading = false);
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(state.error)));
+          setState(() {
+            _isLoading = false;
+            _submitError = state.error;
+          });
         }
       },
-      child: Scaffold(
-        resizeToAvoidBottomInset: true,
-        backgroundColor: AppColors.cardBackgroundSoft,
-        body: Stack(
-          children: [
-            const CustomBackground(),
-            SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Column(
-                children: [
-                  const SizedBox(height: 50),
-                  const _Header(),
-                  const SizedBox(height: 60),
-                  InputAccount(
-                    hintText: "Nombre Completo",
-                    inputController: _nameController,
-                    isPass: false,
-                    inputType: TextInputType.name,
-                    errorText: _nameError,
+      child: TekkoAccountPage(
+        title: 'Crear cuenta familiar',
+        subtitle:
+            'Completa los datos del adulto que acompañará a ${widget.childName}.',
+        badge: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: AppColors.brandOrange.withValues(alpha: 0.30),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.child_care_rounded,
+                size: 16,
+                color: AppColors.brandChocolate,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  'Perfil infantil: ${widget.childName} · $ageLabel',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.brandChocolate,
                   ),
-                  const SizedBox(height: 20),
-                  InputAccount(
-                    hintText: "Correo Electrónico",
-                    inputController: _emailController,
-                    isPass: false,
-                    inputType: TextInputType.emailAddress,
-                    errorText: _emailError,
+                ),
+              ),
+            ],
+          ),
+        ),
+        onBack: _isLoading ? null : () => context.pop(),
+        footer: TekkoAccountSwitchPill(
+          prompt: '¿Ya tienes una cuenta?',
+          actionLabel: 'Iniciar sesión',
+          onTap: _isLoading ? null : _goToLogin,
+        ),
+        children: [
+          InputAccount(
+            hintText: 'Nombre completo del adulto',
+            prefixIcon: Icons.person_outline_rounded,
+            inputController: _nameController,
+            inputType: TextInputType.name,
+            isPass: false,
+            enabled: !_isLoading,
+            autofillHints: const [AutofillHints.name],
+            errorText: _nameError,
+            onChanged: (_) {
+              if (_nameError != null) setState(() => _nameError = null);
+            },
+          ),
+          const SizedBox(height: 12),
+          InputAccount(
+            hintText: 'Correo electrónico',
+            prefixIcon: Icons.mail_outline_rounded,
+            inputController: _emailController,
+            inputType: TextInputType.emailAddress,
+            isPass: false,
+            enabled: !_isLoading,
+            autofillHints: const [AutofillHints.email],
+            errorText: _emailError,
+            onChanged: (_) {
+              if (_emailError != null) setState(() => _emailError = null);
+            },
+          ),
+          const SizedBox(height: 12),
+          InputAccount(
+            hintText: 'Contraseña',
+            prefixIcon: Icons.lock_outline_rounded,
+            inputController: _passwordController,
+            inputType: TextInputType.visiblePassword,
+            isPass: true,
+            enabled: !_isLoading,
+            autofillHints: const [AutofillHints.newPassword],
+            errorText: _passwordError,
+            onChanged: (_) {
+              if (_passwordError != null) setState(() => _passwordError = null);
+            },
+            onSubmitted: (_) => _register(),
+          ),
+          if (_submitError != null) ...[
+            const SizedBox(height: 12),
+            Semantics(
+              liveRegion: true,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.dangerBg,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: const Color(0xFFE05246).withValues(alpha: 0.4),
                   ),
-                  const SizedBox(height: 20),
-                  InputAccount(
-                    hintText: "Contraseña",
-                    inputController: _passwordController,
-                    isPass: true,
-                    inputType: TextInputType.text,
-                    errorText: _passwordError,
-                  ),
-                  const SizedBox(height: 40),
-                  ButtonIntro(
-                    onNext: _register,
-                    textButton:
-                        _isLoading ? 'Creando cuenta...' : 'Crear Cuenta',
-                    isParent: true,
-                  ),
-                  const SizedBox(height: 15),
-                  GoogleButton(
-                    onPressed: _registerWithGoogle,
-                    loading: _isLoading,
-                  ),
-                  const SizedBox(height: 25),
-                  GestureDetector(
-                    onTap: _goToLogin,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          vertical: 14, horizontal: 25),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
-                        color: AppColors.chocolateNewDark.withOpacity(0.1),
-                      ),
-                      child: const Text(
-                        '¿Ya tienes una cuenta?  Inicia Sesión',
-                        style: TextStyle(
-                          fontSize: 16,
-                          color: AppColors.chocolateDark,
-                          fontWeight: FontWeight.bold,
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      size: 18,
+                      color: Color(0xFFD63B2F),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _submitError!,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFFD63B2F),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 40),
-                ],
+                  ],
+                ),
               ),
             ),
           ],
-        ),
+          const SizedBox(height: 18),
+          TekkoTactileButton(
+            label: _isLoading ? 'Creando cuenta…' : 'Crear cuenta',
+            icon: Icons.favorite_rounded,
+            variant: TekkoButtonVariant.coral,
+            loading: _isLoading,
+            onPressed: _register,
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 14),
+            child: _RegisterOrDivider(),
+          ),
+          GoogleButton(onPressed: _registerWithGoogle, loading: _isLoading),
+        ],
       ),
     );
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header();
+class _RegisterOrDivider extends StatelessWidget {
+  const _RegisterOrDivider();
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return Row(
       children: [
-        Image.asset("assets/images/tekko_wink.png", height: 70),
-        const SizedBox(height: 10),
-        const Text(
-          'TEKKO',
-          style: TextStyle(
-            fontSize: 42,
-            fontWeight: FontWeight.bold,
-            color: AppColors.cardMaskSoft,
-            letterSpacing: 1.5,
+        const Expanded(
+          child: Divider(color: Color(0xFFE8C89E), thickness: 1.2),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text(
+            'o regístrate con',
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textSecondary.withValues(alpha: 0.85),
+            ),
           ),
         ),
-        const SizedBox(height: 5),
-        const Text(
-          'Crear Cuenta',
-          style: TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.bold,
-            color: AppColors.softCreamDark,
-          ),
+        const Expanded(
+          child: Divider(color: Color(0xFFE8C89E), thickness: 1.2),
         ),
       ],
-    );
-  }
-}
-
-class CustomBackground extends StatelessWidget {
-  const CustomBackground({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-    return SizedBox(
-      height: size.height * 0.4,
-      child: Image.asset(
-        'assets/images/topTitleAccount.png',
-        width: size.width,
-        height: size.height,
-        fit: BoxFit.cover,
-      ),
     );
   }
 }

@@ -1,8 +1,9 @@
-import 'package:animate_do/animate_do.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:tekko/components/common/tekko_header_bar.dart';
+import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/features/api/data/bloc/setting/setting_bloc.dart';
 import 'package:tekko/features/api/data/models/details_profile_dto.dart';
 import 'package:tekko/features/api/data/models/update_profile_dto.dart';
@@ -19,17 +20,20 @@ class ProfileSummaryScreen extends StatefulWidget {
 }
 
 class _ProfileSummaryScreenState extends State<ProfileSummaryScreen> {
-  late TextEditingController _parentNameController;
-  late TextEditingController _childrenNameController;
-  late TextEditingController _ageController;
+  late final TextEditingController _parentNameController;
+  late final TextEditingController _childrenNameController;
+  late final TextEditingController _ageController;
   bool _isEditing = false;
-
   bool _isLoading = false;
 
+  String? _parentError;
+  String? _childError;
+  String? _ageError;
+
   bool _hasChanges() {
-    return _parentNameController.text != widget.profile.parentName ||
-        _childrenNameController.text != widget.profile.childName ||
-        _ageController.text != widget.profile.age.toString();
+    return _parentNameController.text.trim() != widget.profile.parentName ||
+        _childrenNameController.text.trim() != widget.profile.childName ||
+        _ageController.text.trim() != widget.profile.age.toString();
   }
 
   @override
@@ -57,50 +61,58 @@ class _ProfileSummaryScreenState extends State<ProfileSummaryScreen> {
     super.dispose();
   }
 
-  void _toggleEditing() {
-    setState(() {
-      _isEditing = !_isEditing;
-    });
-  }
-
   Future<void> _saveChanges() async {
     if (_isLoading) return;
-    try {
-      final parentId = await StorageUtils.getInt('parentId') ?? 0;
-      final childrenId = await StorageUtils.getInt('childrenId') ?? 0;
 
-      final age = int.tryParse(_ageController.text);
-      if (age == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Por favor ingrese una edad válida'),
-            backgroundColor: Colors.red,
-          ),
-        );
+    final parentName = _parentNameController.text.trim();
+    final childName = _childrenNameController.text.trim();
+    final age = int.tryParse(_ageController.text.trim());
+
+    setState(() {
+      _parentError =
+          parentName.isEmpty ? 'Ingresa el nombre del adulto' : null;
+      _childError = childName.isEmpty ? 'Ingresa el nombre del niño/a' : null;
+      _ageError = (age == null || age < 0 || age > 25)
+          ? 'Ingresa una edad válida (0 a 25)'
+          : null;
+    });
+
+    if (_parentError != null || _childError != null || _ageError != null) {
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+    setState(() => _isLoading = true);
+
+    try {
+      final token = await StorageUtils.getString('token');
+      if (!mounted || token == null) {
+        if (mounted) setState(() => _isLoading = false);
         return;
       }
 
-      setState(() => _isLoading = true);
-      final token = await StorageUtils.getString('token');
-
       final updateProfileData = UpdateProfileDto(
-        token: token!,
-        nameParent: _parentNameController.text,
-        nameChildren: _childrenNameController.text,
-        age: age,
+        token: token,
+        nameParent: parentName,
+        nameChildren: childName,
+        age: age!,
       );
 
       context.read<SettingBloc>().add(
             SettingUpdateProfileRequested(updateProfileDto: updateProfileData),
           );
-    } catch (e) {
+    } catch (_) {
+      if (!mounted) return;
       setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Ocurrió un error inesperado al intentar guardar'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      TekkoTopNotice.error(context, 'No se pudieron guardar los cambios');
+    }
+  }
+
+  void _handleBack() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.goNamed('adminSettings');
     }
   }
 
@@ -110,178 +122,147 @@ class _ProfileSummaryScreenState extends State<ProfileSummaryScreen> {
       listener: (context, state) {
         if (state is SettingUpdateProfileSuccess) {
           setState(() => _isLoading = false);
-
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Perfil actualizado con éxito'),
-              backgroundColor: Colors.green,
-            ),
-          );
-
-          Future.delayed(const Duration(milliseconds: 500), () {
-            if (mounted) {
-              context.goNamed('adminSettings');
-            }
-          });
+          TekkoTopNotice.success(context, state.message);
+          _handleBack();
         } else if (state is SettingError) {
           setState(() => _isLoading = false);
-
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(
-                'No se pudo guardar los cambios. Por favor, intente nuevamente.'),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 3),
-          ));
+          TekkoTopNotice.error(context, state.message);
         }
       },
       child: Scaffold(
-        backgroundColor: AppColors.softCream,
-        appBar: AppBar(
-          backgroundColor: AppColors.softCream,
-          elevation: 0,
-          title: FadeInRight(
-            child: const Text(
-              'Resumen del Perfil',
-              style: TextStyle(
-                color: AppColors.chocolateNewDark,
-                fontWeight: FontWeight.bold,
-                fontSize: 22,
+        backgroundColor: AppColors.brandCream,
+        body: Column(
+          children: [
+            TekkoHeaderBar(
+              title: 'Perfil Familiar',
+              subtitle: _isEditing ? 'Modo edición activo' : 'Datos y resumen',
+              showBack: true,
+              onBack: _handleBack,
+              trailing: IconButton(
+                tooltip: _isEditing ? 'Cancelar edición' : 'Editar datos',
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.white.withValues(alpha: 0.14),
+                  minimumSize: const Size(44, 44),
+                ),
+                icon: Icon(
+                  _isEditing ? Icons.close_rounded : Icons.edit_rounded,
+                  color: AppColors.brandOrange,
+                ),
+                onPressed: () => setState(() {
+                  _isEditing = !_isEditing;
+                  _parentError = null;
+                  _childError = null;
+                  _ageError = null;
+                }),
               ),
             ),
-          ),
-          leading: IconButton(
-            icon: FadeInLeft(
-              child: const Icon(Icons.arrow_back,
-                  color: AppColors.chocolateNewDark, size: 28),
-            ),
-            onPressed: () => context.pop(),
-          ),
-          actions: [
-            FadeInRight(
-              child: IconButton(
-                onPressed: _toggleEditing,
-                icon: Icon(
-                  _isEditing ? Icons.close : Icons.edit_note,
-                  color: AppColors.chocolateNewDark,
-                  size: 28,
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(left: 4, bottom: 10),
+                      child: Text(
+                        'Información familiar',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    _ProfileFieldCard(
+                      icon: HugeIcons.strokeRoundedUser,
+                      label: 'Nombre del adulto responsable',
+                      value: widget.profile.parentName,
+                      controller: _parentNameController,
+                      errorText: _parentError,
+                      isEditing: _isEditing,
+                    ),
+                    _ProfileFieldCard(
+                      icon: HugeIcons.strokeRoundedKid,
+                      label: 'Nombre del niño/a',
+                      value: widget.profile.childName,
+                      controller: _childrenNameController,
+                      errorText: _childError,
+                      isEditing: _isEditing,
+                    ),
+                    _ProfileFieldCard(
+                      icon: HugeIcons.strokeRoundedArrangeByNumbersOne9,
+                      label: 'Edad del niño/a',
+                      value: '${widget.profile.age} años',
+                      controller: _ageController,
+                      errorText: _ageError,
+                      isEditing: _isEditing,
+                      isNumber: true,
+                    ),
+                    _ProfileFieldCard(
+                      icon: HugeIcons.strokeRoundedMailAccount01,
+                      label: 'Correo registrado',
+                      value: widget.profile.email,
+                      isEditing: false,
+                    ),
+                    const SizedBox(height: 12),
+                    const Padding(
+                      padding: EdgeInsets.only(left: 4, bottom: 10),
+                      child: Text(
+                        'Resumen de actividad',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _StatCard(
+                            label: 'Actividades creadas',
+                            value:
+                                '${widget.profile.totalActivitiesCreatedByParent}',
+                            icon: Icons.assignment_outlined,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _StatCard(
+                            label: 'Completadas',
+                            value:
+                                '${widget.profile.totalCompletedActivitiesByChild}',
+                            icon: Icons.check_circle_outline_rounded,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-                tooltip: _isEditing ? 'Cancelar edición' : 'Editar perfil',
               ),
             ),
           ],
         ),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 10),
-
-              // Sección de información personal
-              FadeInUp(
-                child: _buildSectionTitle('Información Personal'),
-              ),
-              const SizedBox(height: 8),
-
-              // Nombre del padre/madre
-              FadeInUp(
-                delay: const Duration(milliseconds: 100),
-                child: _isEditing
-                    ? _buildEditableCardField(
-                        'Nombre del Padre/Madre', _parentNameController,
-                        icon: HugeIcons.strokeRoundedUser)
-                    : _buildInfoCardWithIcon(HugeIcons.strokeRoundedUser,
-                        'Nombre del Padre/Madre', widget.profile.parentName),
-              ),
-              const SizedBox(height: 12),
-
-              // Nombre del niño/a
-              FadeInUp(
-                delay: const Duration(milliseconds: 200),
-                child: _isEditing
-                    ? _buildEditableCardField(
-                        'Nombre del Niño/a', _childrenNameController,
-                        icon: HugeIcons.strokeRoundedKid)
-                    : _buildInfoCardWithIcon(HugeIcons.strokeRoundedKid,
-                        'Nombre del Niño/a', widget.profile.childName),
-              ),
-              const SizedBox(height: 12),
-
-              // Edad del niño/a
-              FadeInUp(
-                delay: const Duration(milliseconds: 300),
-                child: _isEditing
-                    ? _buildEditableCardField('Edad del Niño/a', _ageController,
-                        icon: HugeIcons.strokeRoundedArrangeByNumbersOne9,
-                        isNumber: true)
-                    : _buildInfoCardWithIcon(
-                        HugeIcons.strokeRoundedArrangeByNumbersOne9,
-                        'Edad del Niño/a',
-                        '${widget.profile.age} años'),
-              ),
-              const SizedBox(height: 12),
-
-              // Email (solo lectura)
-              FadeInUp(
-                delay: const Duration(milliseconds: 400),
-                child: _buildInfoCardWithIcon(
-                    HugeIcons.strokeRoundedMailAccount01,
-                    'Email',
-                    widget.profile.email),
-              ),
-              const SizedBox(height: 20),
-
-              // Sección de estadísticas
-              FadeInUp(
-                delay: const Duration(milliseconds: 500),
-                child: _buildSectionTitle('Estadísticas'),
-              ),
-              const SizedBox(height: 8),
-
-              // Actividades creadas
-              FadeInUp(
-                delay: const Duration(milliseconds: 600),
-                child: _buildInfoCardWithIcon(
-                    HugeIcons.strokeRoundedCheckList,
-                    'Actividades Creadas',
-                    '${widget.profile.totalActivitiesCreatedByParent}'),
-              ),
-              const SizedBox(height: 12),
-
-              // Actividades completadas
-              FadeInUp(
-                delay: const Duration(milliseconds: 700),
-                child: _buildInfoCardWithIcon(
-                    HugeIcons.strokeRoundedCheckList,
-                    'Actividades Completadas',
-                    '${widget.profile.totalCompletedActivitiesByChild}'),
-              ),
-            ],
-          ),
-        ),
         bottomNavigationBar: _isEditing
-            ? FadeInUp(
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: ElevatedButton(
-                      onPressed: _hasChanges() ? _saveChanges : null,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.chocolateNewDark,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: Text(
-                        _isLoading ? 'Guardando...' : 'Guardar Cambios',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+            ? SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: ElevatedButton.icon(
+                    onPressed:
+                        (_hasChanges() && !_isLoading) ? _saveChanges : null,
+                    icon: _isLoading
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : const Icon(Icons.check_rounded),
+                    label: Text(
+                      _isLoading ? 'Guardando...' : 'Guardar cambios',
                     ),
                   ),
                 ),
@@ -290,120 +271,134 @@ class _ProfileSummaryScreenState extends State<ProfileSummaryScreen> {
       ),
     );
   }
+}
 
-  Widget _buildSectionTitle(String title) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8.0),
-      child: Text(
-        title,
-        style: const TextStyle(
-          color: AppColors.chocolateNewDark,
-          fontSize: 20,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    );
-  }
+class _ProfileFieldCard extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final TextEditingController? controller;
+  final String? errorText;
+  final bool isEditing;
+  final bool isNumber;
 
-  Widget _buildInfoCardWithIcon(IconData icon, String label, String value) {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
-      color: Colors.white,
-      child: Padding(
-        padding: const EdgeInsets.all(12.0),
-        child: Row(
-          children: [
-            Icon(
-              icon,
-              size: 28,
-              color: AppColors.chocolateNewDark,
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      color: Colors.grey,
-                      fontSize: 14,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    value,
-                    style: const TextStyle(
-                      color: Colors.black,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  const _ProfileFieldCard({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.controller,
+    this.errorText,
+    required this.isEditing,
+    this.isNumber = false,
+  });
 
-  Widget _buildEditableCardField(
-    String label,
-    TextEditingController controller, {
-    required IconData icon,
-    bool isNumber = false,
-  }) {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceWarm,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.borderSoft),
       ),
-      color: Colors.white,
-      child: Padding(
-        padding: const EdgeInsets.all(12.0),
-        child: Row(
-          children: [
-            HugeIcon(
-              icon: icon,
-              size: 28,
-              color: AppColors.chocolateNewDark,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: AppColors.brandOrange.withValues(alpha: 0.28),
+              borderRadius: BorderRadius.circular(11),
             ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      color: Colors.grey,
-                      fontSize: 14,
-                    ),
+            child: Icon(icon, size: 20, color: AppColors.brandChocolate),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textSecondary,
                   ),
-                  const SizedBox(height: 4),
+                ),
+                const SizedBox(height: 4),
+                if (isEditing && controller != null)
                   TextField(
                     controller: controller,
                     keyboardType:
                         isNumber ? TextInputType.number : TextInputType.text,
-                    style: const TextStyle(
-                      color: Colors.black,
-                      fontSize: 18,
+                    decoration: InputDecoration(
+                      errorText: errorText,
+                      errorMaxLines: 2,
                     ),
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      contentPadding: EdgeInsets.zero,
-                      border: InputBorder.none,
+                  )
+                else
+                  Text(
+                    value,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
                     ),
                   ),
-                ],
-              ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatCard extends StatelessWidget {
+  final String label;
+  final String value;
+  final IconData icon;
+
+  const _StatCard({
+    required this.label,
+    required this.value,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceWarm,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.borderSoft),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: AppColors.brandChocolate, size: 22),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w900,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
       ),
     );
   }
