@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -8,8 +10,10 @@ import 'package:tekko/components/common/tekko_empty_state.dart';
 import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/components/show_dialog_action.dart';
 import 'package:tekko/features/api/data/bloc/activity/activity_bloc.dart';
+import 'package:tekko/features/api/data/bloc/experience/experience_bloc.dart';
 import 'package:tekko/features/api/data/models/activity_kid_dto.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
+import 'package:tekko/features/services/firebase_message.dart';
 import 'package:tekko/styles/app_colors.dart';
 
 class AgendList extends StatefulWidget {
@@ -23,9 +27,24 @@ class AgendList extends StatefulWidget {
 
 class _AgendListState extends State<AgendList> {
   final AudioPlayer _player = AudioPlayer();
+  StreamSubscription<TekkoPushEvent>? _pushSub;
   List<ActivityKidDto> _cachedActivities = const [];
   bool _hasLoadedOnce = false;
   int? _updatingActivityId;
+  final Set<int> _completedIds = <int>{};
+
+  List<ActivityKidDto> _sortPendingFirst(List<ActivityKidDto> items) {
+    final pending = <ActivityKidDto>[];
+    final completed = <ActivityKidDto>[];
+    for (final item in items) {
+      if (item.status == 'COMPLETED') {
+        completed.add(item);
+      } else {
+        pending.add(item);
+      }
+    }
+    return [...pending, ...completed];
+  }
 
   @override
   void initState() {
@@ -33,6 +52,13 @@ class _AgendListState extends State<AgendList> {
     if (widget.selectedDate != null) {
       _getActivityData(widget.selectedDate!);
     }
+    _pushSub = FirebaseMessageService.pushEvents.listen((event) {
+      if (mounted &&
+          event.type == 'ACTIVITY_CREATED' &&
+          widget.selectedDate != null) {
+        _getActivityData(widget.selectedDate!);
+      }
+    });
   }
 
   @override
@@ -48,6 +74,7 @@ class _AgendListState extends State<AgendList> {
 
   @override
   void dispose() {
+    _pushSub?.cancel();
     _player.dispose();
     super.dispose();
   }
@@ -67,7 +94,14 @@ class _AgendListState extends State<AgendList> {
   }
 
   Future<void> _completeActivity(int activityId) async {
-    if (_updatingActivityId == activityId) return;
+    if (_updatingActivityId != null || _completedIds.contains(activityId)) {
+      return;
+    }
+    final alreadyCompleted = _cachedActivities.any(
+      (item) => item.activityId == activityId && item.status == 'COMPLETED',
+    );
+    if (alreadyCompleted) return;
+
     setState(() => _updatingActivityId = activityId);
     try {
       final token = await StorageUtils.getString('token');
@@ -91,23 +125,68 @@ class _AgendListState extends State<AgendList> {
       child: BlocListener<ActivityBloc, ActivityState>(
         listener: (context, state) async {
           if (state is ActivitiesKidLoadSuccess) {
+            final sorted = _sortPendingFirst(state.activities);
             setState(() {
-              _cachedActivities = state.activities;
+              _cachedActivities = sorted;
               _hasLoadedOnce = true;
               _updatingActivityId = null;
+              _completedIds
+                ..clear()
+                ..addAll(
+                  sorted
+                      .where((item) => item.status == 'COMPLETED')
+                      .map((item) => item.activityId),
+                );
             });
           } else if (state is ActivityUpdateSuccess) {
-            setState(() => _updatingActivityId = null);
-            TekkoTopNotice.success(
-              context,
-              '¡Actividad completada! Muy buen trabajo.',
-            );
+            final completedId = _updatingActivityId;
+            setState(() {
+              _updatingActivityId = null;
+              if (completedId != null) {
+                _completedIds.add(completedId);
+                _cachedActivities = _sortPendingFirst(
+                  _cachedActivities
+                      .map(
+                        (item) => item.activityId == completedId
+                            ? item.copyWith(status: 'COMPLETED')
+                            : item,
+                      )
+                      .toList(),
+                );
+              }
+            });
+            TekkoTopNotice.success(context, state.message);
+            final experienceBloc = context.read<ExperienceBloc>();
+            final router = GoRouter.of(context);
+            final shouldCelebrateLevelUp =
+                state.leveledUp && state.experience != null;
+            final celebratedLevel = state.experience?.level;
+
+            final token = await StorageUtils.getString('token');
+            if (mounted) {
+              if (state.experience != null) {
+                experienceBloc.add(
+                  ApplyExperienceSnapshotEvent(
+                    state.experience!,
+                    token: token,
+                  ),
+                );
+              } else if (token != null) {
+                experienceBloc.add(
+                  FetchExperienceEvent(token, forceRefresh: true),
+                );
+              }
+            }
+
             try {
               await _player.stop();
               await _player.play(AssetSource('sounds/nivel/completed.mp3'));
             } catch (_) {}
             if (widget.selectedDate != null && mounted) {
               await _getActivityData(widget.selectedDate!);
+            }
+            if (shouldCelebrateLevelUp && celebratedLevel != null && mounted) {
+              router.pushNamed('levelUp', extra: celebratedLevel);
             }
           } else if (state is ActivitySuccess && widget.selectedDate != null) {
             _getActivityData(widget.selectedDate!);
@@ -139,9 +218,10 @@ class _AgendListState extends State<AgendList> {
               Expanded(
                 child: BlocBuilder<ActivityBloc, ActivityState>(
                   builder: (context, state) {
-                    final activities = state is ActivitiesKidLoadSuccess
+                    final rawActivities = state is ActivitiesKidLoadSuccess
                         ? state.activities
                         : _cachedActivities;
+                    final activities = _sortPendingFirst(rawActivities);
 
                     if (state is ActivityError && activities.isEmpty) {
                       return TekkoEmptyState(
@@ -176,12 +256,24 @@ class _AgendListState extends State<AgendList> {
                         itemCount: activities.length,
                         itemBuilder: (context, index) {
                           final activity = activities[index];
+                          final isCompleted = activity.status == 'COMPLETED' ||
+                              _completedIds.contains(activity.activityId);
                           return KidAgendaItemCard(
                             activity: activity,
+                            isUpdating:
+                                _updatingActivityId == activity.activityId,
+                            isBusy: _updatingActivityId != null,
                             onComplete: () =>
                                 _completeActivity(activity.activityId),
-                            onViewDetails: () =>
-                                showDialogAction(context, activity),
+                            onViewDetails: () => showDialogAction(
+                              context,
+                              activity,
+                              onComplete: isCompleted ||
+                                      _updatingActivityId != null
+                                  ? null
+                                  : () =>
+                                      _completeActivity(activity.activityId),
+                            ),
                           );
                         },
                       );

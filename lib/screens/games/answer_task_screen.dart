@@ -26,6 +26,7 @@ class AnswerTaskScreen extends StatefulWidget {
 class _AnswerTaskScreenState extends State<AnswerTaskScreen> {
   final TextEditingController _controller = TextEditingController();
   bool _isSaving = false;
+  bool _hasSubmitted = false;
   int? _submittedAnswer;
   String? _answerError;
 
@@ -37,14 +38,14 @@ class _AnswerTaskScreenState extends State<AnswerTaskScreen> {
 
   void _handleBack() {
     if (context.canPop()) {
-      context.pop();
+      context.pop(_hasSubmitted);
     } else {
       context.go('/tasks');
     }
   }
 
   Future<void> _submitAnswer(int taskId) async {
-    if (_isSaving) return;
+    if (_isSaving || _hasSubmitted) return;
     final rawText = _controller.text.trim();
     if (rawText.isEmpty) {
       setState(() => _answerError = 'Escribe tu respuesta para continuar.');
@@ -106,30 +107,66 @@ class _AnswerTaskScreenState extends State<AnswerTaskScreen> {
     final operationSymbol = getOperationSymbol(task.operation);
 
     return BlocListener<TaskBloc, TaskState>(
-      listener: (context, state) {
+      listener: (context, state) async {
         if (state is TaskUpdateSuccess) {
-          final isCorrect = _submittedAnswer == widget.task.correctanswer;
-          setState(() => _isSaving = false);
+          if (_hasSubmitted) return;
+          final isCorrect =
+              state.isCorrect ?? (_submittedAnswer == widget.task.correctanswer);
+          final earnedExp = state.earnedExp > 0
+              ? state.earnedExp
+              : (isCorrect ? 5 : 2);
+          final shouldCelebrateLevelUp =
+              state.leveledUp && state.experience != null;
+          final celebratedLevel = state.experience?.level;
+          final router = GoRouter.of(context);
+          final experienceBloc = context.read<ExperienceBloc>();
 
-          if (isCorrect) {
+          setState(() {
+            _isSaving = false;
+            _hasSubmitted = true;
+          });
+
+          if (state.alreadyCompleted) {
+            TekkoTopNotice.info(
+              context,
+              'Esta tarea ya había sido registrada.',
+            );
+          } else if (isCorrect) {
             TekkoTopNotice.success(
               context,
-              '¡Respuesta correcta! Ganaste +5 XP.',
+              '¡Respuesta correcta! Ganaste +$earnedExp XP.',
             );
           } else {
             TekkoTopNotice.info(
               context,
-              'Casi lo logras. La respuesta era ${widget.task.correctanswer} (+2 XP).',
+              'Casi lo logras. La respuesta era ${widget.task.correctanswer} (+$earnedExp XP).',
             );
           }
 
-          _updateExperience(isCorrect ? 5 : 2);
-          _controller.clear();
+          if (state.experience != null) {
+            final token = await StorageUtils.getString('token');
+            if (mounted) {
+              experienceBloc.add(
+                ApplyExperienceSnapshotEvent(
+                  state.experience!,
+                  token: token,
+                ),
+              );
+            }
+          } else if (!state.alreadyCompleted) {
+            await _updateExperience(earnedExp);
+          }
 
-          Future.delayed(const Duration(milliseconds: 1800), () {
-            if (!mounted) return;
-            _handleBack();
-          });
+          await Future<void>.delayed(const Duration(milliseconds: 1100));
+          if (!mounted) return;
+          if (router.canPop()) {
+            router.pop(true);
+          } else {
+            router.go('/tasks');
+          }
+          if (shouldCelebrateLevelUp && celebratedLevel != null) {
+            router.pushNamed('levelUp', extra: celebratedLevel);
+          }
         } else if (state is TaskError) {
           setState(() => _isSaving = false);
           TekkoTopNotice.error(context, state.message);
@@ -222,6 +259,7 @@ class _AnswerTaskScreenState extends State<AnswerTaskScreen> {
                             const SizedBox(height: 22),
                             TextField(
                               controller: _controller,
+                              enabled: !_isSaving && !_hasSubmitted,
                               keyboardType: TextInputType.number,
                               textAlign: TextAlign.center,
                               style: const TextStyle(
@@ -242,13 +280,19 @@ class _AnswerTaskScreenState extends State<AnswerTaskScreen> {
                             ),
                             const SizedBox(height: 22),
                             TekkoTactileButton(
-                              label: _isSaving
-                                  ? 'Comprobando…'
-                                  : '¡Comprobar respuesta!',
+                              label: _hasSubmitted
+                                  ? '¡Respuesta registrada!'
+                                  : _isSaving
+                                      ? 'Comprobando…'
+                                      : '¡Comprobar respuesta!',
                               icon: Icons.check_circle_rounded,
-                              variant: TekkoButtonVariant.coral,
+                              variant: _hasSubmitted
+                                  ? TekkoButtonVariant.gold
+                                  : TekkoButtonVariant.coral,
                               loading: _isSaving,
-                              onPressed: () => _submitAnswer(task.taskid),
+                              onPressed: (_isSaving || _hasSubmitted)
+                                  ? null
+                                  : () => _submitAnswer(task.taskid),
                             ),
                           ],
                         ),

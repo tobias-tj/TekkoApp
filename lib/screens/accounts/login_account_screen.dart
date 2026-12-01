@@ -2,14 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:tekko/components/account/device_role_selector_sheet.dart';
 import 'package:tekko/components/account/tekko_account_switch_pill.dart';
 import 'package:tekko/components/account/tekko_tactile_button.dart';
 import 'package:tekko/components/google_button.dart';
 import 'package:tekko/components/input_account.dart';
 import 'package:tekko/components/tekko_account_page.dart';
 import 'package:tekko/features/api/data/bloc/auth_bloc.dart';
+import 'package:tekko/features/api/data/bloc/experience/experience_bloc.dart';
+import 'package:tekko/features/api/data/models/device_registration_models.dart';
 import 'package:tekko/features/api/data/models/login_model.dart';
+import 'package:tekko/features/core/network/dio_client.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
+import 'package:tekko/features/services/device_session_service.dart';
 import 'package:tekko/styles/app_colors.dart';
 
 class LoginAccount extends StatefulWidget {
@@ -128,7 +133,27 @@ class _LoginAccountState extends State<LoginAccount> {
           try {
             await StorageUtils.setString('token', state.token);
             if (!context.mounted) return;
-            context.goNamed('home');
+
+            final dio = context.read<DioClient>().dio;
+            DeviceSessionService.ensureTokenRefreshListener(dio);
+            context.read<ExperienceBloc>().add(
+                  FetchExperienceEvent(state.token, forceRefresh: true),
+                );
+
+            final savedRole = await DeviceSessionService.getSavedRole();
+            if (!context.mounted) return;
+            final chosenRole = await showTekkoDeviceRoleSheet(
+              context,
+              initialRole: savedRole ?? TekkoDeviceRole.shared,
+            );
+            if (!context.mounted) return;
+
+            final effectiveRole = chosenRole ?? savedRole;
+            if (effectiveRole == TekkoDeviceRole.parent) {
+              context.go('/adminHome');
+            } else {
+              context.goNamed('home');
+            }
           } catch (_) {
             if (!mounted) return;
             setState(() {

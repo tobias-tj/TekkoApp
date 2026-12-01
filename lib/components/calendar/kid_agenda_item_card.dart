@@ -8,12 +8,16 @@ class KidAgendaItemCard extends StatelessWidget {
   final ActivityKidDto activity;
   final VoidCallback onComplete;
   final VoidCallback onViewDetails;
+  final bool isUpdating;
+  final bool isBusy;
 
   const KidAgendaItemCard({
     super.key,
     required this.activity,
     required this.onComplete,
     required this.onViewDetails,
+    this.isUpdating = false,
+    this.isBusy = false,
   });
 
   bool get _isCompleted => activity.status == 'COMPLETED';
@@ -187,10 +191,12 @@ class KidAgendaItemCard extends StatelessWidget {
                         ),
                       )
                     : TekkoTactileButton(
-                        label: '¡Completar!',
+                        label: isUpdating ? 'Guardando…' : '¡Completar!',
                         icon: Icons.check_circle_rounded,
                         variant: TekkoButtonVariant.coral,
-                        onPressed: onComplete,
+                        loading: isUpdating,
+                        onPressed:
+                            (isUpdating || isBusy) ? null : onComplete,
                       ),
               ),
               const SizedBox(width: 10),

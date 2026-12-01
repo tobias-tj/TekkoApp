@@ -28,11 +28,6 @@ class NavigationWrapper extends StatelessWidget {
       icon: HugeIcons.strokeRoundedBookOpen02,
     ),
     TekkoNavDestination(
-      route: '/favorites',
-      label: 'Favoritos',
-      icon: HugeIcons.strokeRoundedFavourite,
-    ),
-    TekkoNavDestination(
       route: '/settings',
       label: 'Ajustes',
       icon: HugeIcons.strokeRoundedSettings01,

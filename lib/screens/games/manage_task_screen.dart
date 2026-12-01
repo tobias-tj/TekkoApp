@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +13,7 @@ import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/features/api/data/bloc/task/task_bloc.dart';
 import 'package:tekko/features/api/data/models/get_task_dto.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
+import 'package:tekko/features/services/firebase_message.dart';
 import 'package:tekko/styles/app_colors.dart';
 import 'package:tekko/utils/ad_helper.dart';
 
@@ -22,6 +25,7 @@ class ManageTaskScreen extends StatefulWidget {
 }
 
 class _ManageTaskScreenState extends State<ManageTaskScreen> {
+  StreamSubscription<TekkoPushEvent>? _pushSub;
   InterstitialAd? _interstitialAd;
   String _filter = 'todas';
   GetTaskDto? _cachedTaskData;
@@ -30,10 +34,17 @@ class _ManageTaskScreenState extends State<ManageTaskScreen> {
   void initState() {
     super.initState();
     _getTaskData();
+    _pushSub = FirebaseMessageService.pushEvents.listen((event) {
+      if (mounted &&
+          (event.type == 'TASK_COMPLETED' || event.type == 'LEVEL_UP')) {
+        _getTaskData();
+      }
+    });
   }
 
   @override
   void dispose() {
+    _pushSub?.cancel();
     _interstitialAd?.dispose();
     super.dispose();
   }

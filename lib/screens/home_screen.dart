@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:tekko/components/account/device_role_selector_sheet.dart';
 import 'package:tekko/components/common/tekko_confirm_dialog.dart';
 import 'package:tekko/components/common/tekko_kid_scenery_background.dart';
 import 'package:tekko/components/common/tekko_top_notice.dart';
@@ -12,7 +15,9 @@ import 'package:tekko/data/list_item_home.dart';
 import 'package:tekko/features/api/data/bloc/activity/activity_bloc.dart';
 import 'package:tekko/features/api/data/bloc/experience/experience_bloc.dart';
 import 'package:tekko/features/api/data/bloc/task/task_bloc.dart';
+import 'package:tekko/features/api/data/models/device_registration_models.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
+import 'package:tekko/features/services/device_session_service.dart';
 import 'package:tekko/features/services/firebase_message.dart';
 import 'package:tekko/styles/app_colors.dart';
 
@@ -26,14 +31,60 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final List<Item> _items = ItemData.getAll();
   final DateTime _selectedDate = DateTime.now();
+  StreamSubscription<TekkoPushEvent>? _pushSubscription;
   int _pendingTasks = 0;
   int _pendingActivities = 0;
-  int _lastCheckedLevel = 0;
+  int? _knownLevel;
 
   @override
   void initState() {
     super.initState();
+    final currentExpState = context.read<ExperienceBloc>().state;
+    if (currentExpState is ExperienceLoaded) {
+      _knownLevel = currentExpState.experience.level;
+    }
     _loadInitialData();
+    _listenPushSync();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _maybePromptDeviceRole();
+    });
+  }
+
+  @override
+  void dispose() {
+    _pushSubscription?.cancel();
+    super.dispose();
+  }
+
+  void _listenPushSync() {
+    _pushSubscription = FirebaseMessageService.pushEvents.listen((event) async {
+      if (!mounted) return;
+      if (event.type == 'TASK_CREATED') {
+        await _getTaskData();
+      } else if (event.type == 'ACTIVITY_CREATED') {
+        await _getActivityData(_selectedDate);
+      } else if (event.type == 'LEVEL_UP') {
+        final token = await StorageUtils.getString('token');
+        if (mounted && token != null) {
+          context
+              .read<ExperienceBloc>()
+              .add(FetchExperienceEvent(token, forceRefresh: true));
+        }
+      }
+    });
+  }
+
+  Future<void> _maybePromptDeviceRole() async {
+    if (!mounted) return;
+    final alreadyPrompted = await DeviceSessionService.hasPromptedDeviceRole();
+    if (alreadyPrompted || !mounted) return;
+
+    final chosenRole = await showTekkoDeviceRoleSheet(context);
+    if (!mounted) return;
+
+    if (chosenRole == TekkoDeviceRole.parent) {
+      context.go('/adminHome');
+    }
   }
 
   Future<void> _loadInitialData() async {
@@ -73,18 +124,17 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _checkForLevelUp(int currentLevel) async {
-    if (_lastCheckedLevel == currentLevel) return;
-    _lastCheckedLevel = currentLevel;
+    final previousLevel = _knownLevel;
+    _knownLevel = currentLevel;
+    await StorageUtils.setString('levelCurrent', currentLevel.toString());
 
-    final savedLevelStr = await StorageUtils.getString('levelCurrent');
-    final savedLevel = int.tryParse(savedLevelStr ?? '0') ?? 0;
-
+    // Solo celebramos subida de nivel si ya conocíamos un nivel previo real en sesión
+    // y el usuario está viendo Home activamente (las pantallas hijas celebran por su cuenta).
     if (!mounted) return;
-    if (currentLevel > savedLevel && currentLevel >= 2) {
+    final isVisibleHome = ModalRoute.of(context)?.isCurrent == true;
+    if (isVisibleHome && previousLevel != null && currentLevel > previousLevel) {
       context.pushNamed('levelUp', extra: currentLevel);
     }
-
-    await StorageUtils.setString('levelCurrent', currentLevel.toString());
   }
 
   Future<void> _handleLockedCategoryTap(Item item) async {
@@ -118,39 +168,25 @@ class _HomePageState extends State<HomePage> {
           BlocListener<TaskBloc, TaskState>(
             listener: (context, state) {
               if (state is TaskGetHomeSuccess) {
-                final pending = state.tasks.pendingTasks;
                 setState(() {
-                  _pendingTasks = pending;
+                  _pendingTasks = state.tasks.pendingTasks;
                 });
-                if (pending > 0) {
-                  FirebaseMessageService.showLocalNotification(
-                    title: 'Hora de jugar y aprender! 🎉',
-                    body:
-                        '¡Desbloquea tu siguiente nivel resolviendo las operaciones matemáticas!',
-                    payload: 'tasks',
-                  );
-                }
+              } else if (state is TaskGetSuccess) {
+                setState(() {
+                  _pendingTasks = state.tasks.pendingTasks;
+                });
               }
             },
           ),
           BlocListener<ActivityBloc, ActivityState>(
             listener: (context, state) {
               if (state is ActivitiesKidLoadSuccess) {
-                final pendingActivities = state.activities
+                final pendingCount = state.activities
                     .where((activity) => activity.status == 'PENDING')
-                    .toList();
+                    .length;
                 setState(() {
-                  _pendingActivities = pendingActivities.length;
+                  _pendingActivities = pendingCount;
                 });
-
-                if (pendingActivities.isNotEmpty) {
-                  FirebaseMessageService.showLocalNotification(
-                    title:
-                        'Tienes ${pendingActivities.length} actividades pendientes 🎯',
-                    body: '¡No te olvides de completarlas hoy!',
-                    payload: 'calendar',
-                  );
-                }
               }
             },
           ),

@@ -38,6 +38,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               title: 'Mi Agenda',
               subtitle: 'Aventuras y rutinas para hoy',
               showMascotBadge: true,
+              mascotAsset: 'assets/images/tekko_agenda.png',
             ),
             KidWeekStripCard(
               initialDate: _selectedDate,

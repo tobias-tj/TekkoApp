@@ -4,6 +4,7 @@ import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:tekko/features/api/data/models/activity_kid_dto.dart';
+import 'package:tekko/features/api/data/models/experience_dto.dart';
 import 'package:tekko/features/api/data/models/filter_activity_dto.dart';
 import 'package:tekko/features/api/data/models/form_activity_model.dart';
 import 'package:tekko/features/api/domain/usecases/create_activity.dart';
@@ -136,8 +137,20 @@ class ActivityBloc extends Bloc<ActivityEvent, ActivityState> {
     Emitter<ActivityState> emit,
   ) async {
     try {
-      await updateActivity(event.activityId, event.token);
-      emit(const ActivityUpdateSuccess(message: '¡Actividad completada!'));
+      final result = await updateActivity(event.activityId, event.token);
+      emit(
+        ActivityUpdateSuccess(
+          message: result.alreadyCompleted
+              ? 'Esta actividad ya estaba completada.'
+              : result.earnedExp > 0
+                  ? '¡Actividad completada! +${result.earnedExp} XP'
+                  : '¡Actividad completada!',
+          earnedExp: result.earnedExp,
+          leveledUp: result.leveledUp,
+          alreadyCompleted: result.alreadyCompleted,
+          experience: result.experience,
+        ),
+      );
     } catch (e) {
       emit(
         ActivityError(

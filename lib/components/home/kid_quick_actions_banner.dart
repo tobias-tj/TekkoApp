@@ -191,9 +191,9 @@ class _KidQuickActionsBannerState extends State<KidQuickActionsBanner> {
           Row(
             children: [
               Expanded(
-                flex: 6,
+                flex: 11,
                 child: _MiniTactileActionBtn(
-                  label: 'Quiero decir algo',
+                  label: 'Quiero hablar',
                   icon: Icons.record_voice_over_rounded,
                   topColor: const Color(0xFFFF866E),
                   bottomColor: const Color(0xFFEC5A42),
@@ -204,9 +204,9 @@ class _KidQuickActionsBannerState extends State<KidQuickActionsBanner> {
               ),
               const SizedBox(width: 10),
               Expanded(
-                flex: 5,
+                flex: 10,
                 child: _MiniTactileActionBtn(
-                  label: 'Actividad de hoy',
+                  label: 'Actividades',
                   icon: Icons.extension_rounded,
                   topColor: const Color(0xFFFFDE82),
                   bottomColor: const Color(0xFFF6A935),
@@ -272,7 +272,7 @@ class _MiniTactileActionBtnState extends State<_MiniTactileActionBtn> {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 90),
             transform: Matrix4.translationValues(0, yOffset, 0),
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
@@ -290,17 +290,19 @@ class _MiniTactileActionBtnState extends State<_MiniTactileActionBtn> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(widget.icon, size: 18, color: widget.textColor),
-                const SizedBox(width: 6),
+                Icon(widget.icon, size: 17, color: widget.textColor),
+                const SizedBox(width: 5),
                 Flexible(
-                  child: Text(
-                    widget.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w900,
-                      color: widget.textColor,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      widget.label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w900,
+                        color: widget.textColor,
+                      ),
                     ),
                   ),
                 ),

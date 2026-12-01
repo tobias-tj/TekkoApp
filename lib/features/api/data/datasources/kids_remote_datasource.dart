@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:tekko/features/api/data/models/activity_kid_dto.dart';
+import 'package:tekko/features/api/data/models/completion_result_dto.dart';
 import 'package:tekko/features/api/data/models/experience_dto.dart';
 import 'package:tekko/features/api/data/models/update_task_status_dto.dart';
 import 'package:tekko/features/core/constants/api_constants.dart';
@@ -87,7 +88,10 @@ class KidsRemoteDatasource {
     }
   }
 
-  Future<void> updateActivity(int activityId, String token) async {
+  Future<ActivityCompletionDto> updateActivity(
+    int activityId,
+    String token,
+  ) async {
     try {
       final response = await dio.put(
         ApiConstants.updateActivity,
@@ -98,7 +102,7 @@ class KidsRemoteDatasource {
       );
 
       if (response.statusCode == 200 || response.statusCode == 204) {
-        return;
+        return ActivityCompletionDto.fromResponse(response.data);
       }
       throw const AppException(
         kind: AppErrorKind.service,
@@ -112,7 +116,9 @@ class KidsRemoteDatasource {
     }
   }
 
-  Future<void> updateTaskStatus(UpdateTaskStatusDto updateTask) async {
+  Future<TaskCompletionDto> updateTaskStatus(
+    UpdateTaskStatusDto updateTask,
+  ) async {
     try {
       final response = await dio.put(
         ApiConstants.updateTaskStatus,
@@ -123,7 +129,7 @@ class KidsRemoteDatasource {
       );
 
       if (response.statusCode == 200 || response.statusCode == 204) {
-        return;
+        return TaskCompletionDto.fromResponse(response.data);
       }
       throw const AppException(
         kind: AppErrorKind.service,
