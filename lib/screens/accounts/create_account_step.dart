@@ -1,254 +1,436 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lottie/lottie.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tekko/components/button_intro.dart';
-import 'package:tekko/components/input_animation.dart';
+import 'package:tekko/components/account/tekko_tactile_button.dart';
+import 'package:tekko/components/input_account.dart';
 import 'package:tekko/components/math_question.dart';
+import 'package:tekko/components/tekko_account_page.dart';
 import 'package:tekko/styles/app_colors.dart';
 
+typedef ChildAccountDraft = ({String name, int age});
+
 class CreateAccountStep extends StatefulWidget {
-  const CreateAccountStep({
-    super.key,
-  });
+  const CreateAccountStep({super.key});
 
   @override
   State<CreateAccountStep> createState() => _CreateAccountStepState();
 }
 
 class _CreateAccountStepState extends State<CreateAccountStep> {
-  final PageController _pageController = PageController();
-  int _currentStep = 0;
-
-  // Controladores de texto para los inputs
-  final TextEditingController _nameController = TextEditingController();
-  final TextEditingController _ageController = TextEditingController();
-
-  // Variables para la prueba matemática
-  MathQuestion? _currentQuestion;
+  final _name = TextEditingController();
+  final _age = TextEditingController();
+  int _step = 0;
+  String? _error;
+  late MathQuestion _question;
+  late List<int> _answers;
 
   @override
   void initState() {
     super.initState();
-    _generateNewQuestion();
+    _newQuestion();
   }
 
-  void _generateNewQuestion() {
+  void _newQuestion() {
+    _question = generateMathQuestion();
+    _answers = [_question.correctAnswer, ..._question.incorrectAnswers]
+      ..shuffle();
+  }
+
+  void _advance() {
+    final age = int.tryParse(_age.text.trim(), radix: 10);
+    final error = switch (_step) {
+      0 when _name.text.trim().isEmpty => 'Escribe el nombre para continuar.',
+      1 when _age.text.trim().isEmpty => 'Escribe la edad para continuar.',
+      1 when age == null || age < 0 || age > 17 =>
+        'Ingresa una edad en años, del 0 al 17.',
+      _ => null,
+    };
+    if (error == null) FocusScope.of(context).unfocus();
     setState(() {
-      _currentQuestion = generateMathQuestion();
+      _error = error;
+      if (error == null) _step++;
     });
+  }
+
+  void _back() {
+    if (_step == 0) {
+      context.goNamed('welcome');
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _error = null;
+      _step--;
+    });
+  }
+
+  void _answer(int answer) {
+    if (answer != _question.correctAnswer) {
+      setState(() {
+        _error = 'Esa respuesta no coincide. Intenta con esta operación.';
+        _newQuestion();
+      });
+      return;
+    }
+    final ChildAccountDraft draft = (
+      name: _name.text.trim(),
+      age: int.parse(_age.text.trim(), radix: 10),
+    );
+    context.pushNamed('register', extra: draft);
   }
 
   @override
   void dispose() {
-    _pageController.dispose();
-    _nameController.dispose();
-    _ageController.dispose();
+    _name.dispose();
+    _age.dispose();
     super.dispose();
-  }
-
-  Future<void> _saveUserData() async {
-    final prefs = await SharedPreferences.getInstance();
-
-    await prefs.setString('userName', _nameController.text);
-    await prefs.setInt('userAge', int.tryParse(_ageController.text) ?? 0);
-  }
-
-  void _goToNextStep() async {
-    if (_currentStep < 3) {
-      if (_currentStep == 0 || _currentStep == 1) {
-        await _saveUserData();
-      }
-
-      setState(() {
-        _currentStep++;
-      });
-      _pageController.animateToPage(
-        _currentStep,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeInOut,
-      );
-    } else if (_currentStep == 3) {
-      // Redirigir a RegisterAccount después de completar el paso 4
-      // context.go('/register');
-      context.go('/register');
-    }
-  }
-
-  void _checkAnswer(int answer) {
-    setState(() {
-      if (answer == _currentQuestion?.correctAnswer) {
-        _goToNextStep(); // Avanzar al siguiente paso si la respuesta es correcta
-      } else {
-        _generateNewQuestion();
-        // Mostrar un mensaje de error y generar una nueva pregunta
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            duration: Durations.short3,
-            content: Text('Respuesta incorrecta. Intenta de nuevo.'),
-          ),
-        );
-        _generateNewQuestion();
-      }
-    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-
-    return Positioned.fill(
-      top: size.height * 0.3,
-      child: PageView(
-        controller: _pageController,
+    return PopScope(
+      canPop: _step == 0 && context.canPop(),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: TekkoAccountPage(
+        title: switch (_step) {
+          0 => '¿Cómo te llamas?',
+          1 => '¿Cuántos años tienes?',
+          _ => 'Ahora le toca a un adulto',
+        },
+        subtitle: switch (_step) {
+          0 => 'Escribe el nombre del niño o la niña.',
+          1 => 'Escribe la edad en años cumplidos.',
+          _ => 'Elige la respuesta correcta para continuar al registro.',
+        },
+        badge: _StepProgressBadgeRow(currentStep: _step),
+        onBack: _back,
         children: [
-          // Paso 1: Nombre
-          _buildStep(
-              title: '¿Cómo te llamas?',
-              inputHint: 'Ingresa tu nombre',
-              controller: _nameController,
-              buttonText: 'SIGUIENTE',
-              onPressed: _goToNextStep,
-              inputType: TextInputType.name,
-              isAge: false),
-          // Paso 2: Edad
-          _buildStep(
-              title: '¿Cuántos años tienes?',
-              inputHint: 'Ingresa tu edad',
-              controller: _ageController,
-              buttonText: 'CONFIRMAR',
-              onPressed: _goToNextStep,
-              inputType: TextInputType.number,
-              isAge: true),
-          // Paso 3: Espacio para padres
-          _buildParentStep(),
-          // Paso 4: Prueba matemática
-          _buildMathTestStep(),
-          // // Paso 5: Correo y contraseña
-          // _buildAccountCreationStep(),
+          if (_step < 2) ...[
+            if (_step == 1 && _name.text.trim().isNotEmpty) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.brandOrange.withValues(alpha: 0.25),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.pets_rounded,
+                      size: 16,
+                      color: AppColors.brandChocolate,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        '¡Qué lindo nombre, ${_name.text.trim()}!',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.brandChocolate,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
+            InputAccount(
+              key: ValueKey(_step),
+              hintText: _step == 0 ? 'Nombre' : 'Edad en años',
+              prefixIcon: _step == 0
+                  ? Icons.sentiment_very_satisfied_rounded
+                  : Icons.cake_rounded,
+              isPass: false,
+              inputType: _step == 0 ? TextInputType.name : TextInputType.number,
+              inputController: _step == 0 ? _name : _age,
+              errorText: _error,
+              onChanged: (_) {
+                if (_error != null) setState(() => _error = null);
+              },
+              onSubmitted: (_) => _advance(),
+            ),
+            const SizedBox(height: 20),
+            TekkoTactileButton(
+              label: 'Continuar',
+              icon: Icons.arrow_forward_rounded,
+              variant: TekkoButtonVariant.gold,
+              onPressed: _advance,
+            ),
+          ] else ...[
+            // Pizarrón cálido para la verificación adulta
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xFFFFF1D6),
+                    Color(0xFFFDE0B2),
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: const Color(0xFFE3B178),
+                  width: 1.6,
+                ),
+              ),
+              child: Column(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.brandChocolate.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.verified_user_rounded,
+                          size: 15,
+                          color: AppColors.brandChocolate,
+                        ),
+                        SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            'Paso para mamá, papá o tutor',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.brandChocolate,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _question.question,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.brandChocolate,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (_error != null) ...[
+              Semantics(
+                liveRegion: true,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.dangerBg,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: const Color(0xFFE05246).withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.refresh_rounded,
+                        size: 18,
+                        color: Color(0xFFD63B2F),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _error!,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFFD63B2F),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            // Cuadrícula 2x2 compacta y táctil de respuestas
+            Column(
+              children: [
+                for (var row = 0; row < _answers.length; row += 2) ...[
+                  if (row > 0) const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _MathAnswerTile(
+                          value: _answers[row],
+                          onTap: () => _answer(_answers[row]),
+                        ),
+                      ),
+                      if (row + 1 < _answers.length) ...[
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _MathAnswerTile(
+                            value: _answers[row + 1],
+                            onTap: () => _answer(_answers[row + 1]),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ],
         ],
       ),
     );
   }
+}
 
-  Widget _buildStep({
-    required String title,
-    required String inputHint,
-    required TextEditingController controller,
-    required String buttonText,
-    required VoidCallback onPressed,
-    required TextInputType inputType,
-    required bool isAge,
-  }) {
-    return SafeArea(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          return SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
-            physics: const BouncingScrollPhysics(),
-            child: IntrinsicHeight(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 300),
-                    child: Text(
-                      title,
-                      key: ValueKey(title),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 30,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.chocolateDark,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  InputAnimation(
-                    inputController: controller,
-                    hintText: inputHint,
-                    inputType: inputType,
-                    isAgeInput: isAge,
-                  ),
-                  const SizedBox(height: 20),
-                  ButtonIntro(onNext: onPressed, textButton: buttonText),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
+class _StepProgressBadgeRow extends StatelessWidget {
+  final int currentStep;
 
-  Widget _buildParentStep() {
+  const _StepProgressBadgeRow({required this.currentStep});
+
+  static const _labels = ['Nombre', 'Edad', 'Adulto'];
+
+  @override
+  Widget build(BuildContext context) {
     return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        const Text(
-          'Espacio Para Padres',
-          style: TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.bold,
-            color: AppColors.chocolateDark,
-          ),
-        ),
-        const SizedBox(height: 20),
-        Lottie.asset('assets/animations/parentIconApp.json', height: 150),
-        const SizedBox(height: 20),
-        ButtonIntro(
-          onNext: _goToNextStep,
-          textButton: "Siguiente",
-          isParent: true,
-        )
-      ],
-    );
-  }
-
-  Widget _buildMathTestStep() {
-    if (_currentQuestion == null) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
-    // Combinar respuestas correctas e incorrectas y mezclarlas
-    final allAnswers = [
-      _currentQuestion!.correctAnswer,
-      ..._currentQuestion!.incorrectAnswers,
-    ]..shuffle();
-
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        const Text(
-          'Prueba Matemática',
-          style: TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.bold,
-            color: AppColors.chocolateDark,
-          ),
-        ),
-        const SizedBox(height: 20),
-        Text(
-          _currentQuestion!.question,
-          style: const TextStyle(fontSize: 22),
-        ),
-        const SizedBox(height: 20),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: allAnswers.map((answer) {
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: ElevatedButton(
-                onPressed: () {
-                  _checkAnswer(answer);
-                },
-                child: Text(answer.toString()),
-              ),
+          children: List.generate(3, (index) {
+            final isDone = index < currentStep;
+            final isActive = index == currentStep;
+
+            return Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isActive
+                        ? AppColors.brandChocolate
+                        : (isDone
+                            ? AppColors.brandOrange.withValues(alpha: 0.45)
+                            : const Color(0xFFF7E6CE)),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        isDone
+                            ? Icons.check_circle_rounded
+                            : Icons.pets_rounded,
+                        size: 13,
+                        color: isActive
+                            ? AppColors.brandOrange
+                            : AppColors.brandChocolate,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        _labels[index],
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: isActive
+                              ? Colors.white
+                              : AppColors.brandChocolate,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (index < 2)
+                  Container(
+                    width: 14,
+                    height: 2.5,
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    decoration: BoxDecoration(
+                      color: isDone
+                          ? AppColors.brandChocolate
+                          : const Color(0xFFE5C49B),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+              ],
             );
-          }).toList(),
+          }),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 6),
+        Semantics(
+          label: 'Paso ${currentStep + 1} de 3',
+          child: Text(
+            'Paso ${currentStep + 1} de 3',
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
       ],
+    );
+  }
+}
+
+class _MathAnswerTile extends StatelessWidget {
+  final int value;
+  final VoidCallback onTap;
+
+  const _MathAnswerTile({
+    required this.value,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 52,
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          backgroundColor: const Color(0xFFFFF6E8),
+          foregroundColor: AppColors.brandChocolate,
+          side: const BorderSide(
+            color: Color(0xFFD9A673),
+            width: 2,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 21,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        onPressed: onTap,
+        child: Text('$value'),
+      ),
     );
   }
 }

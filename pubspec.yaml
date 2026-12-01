@@ -70,6 +70,7 @@ flutter:
     - assets/images/words/animales/
     - assets/sounds/animales/
     - assets/sounds/nivel/
+    - assets/sounds/adoption/
     - .env
     - assets/images/words/acciones/
     - assets/sounds/acciones/
