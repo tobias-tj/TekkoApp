@@ -12,6 +12,7 @@ class TekkoHeaderBar extends StatelessWidget {
   final VoidCallback? onBack;
   final Widget? trailing;
   final bool showMascotBadge;
+  final String mascotAsset;
 
   const TekkoHeaderBar({
     super.key,
@@ -21,6 +22,7 @@ class TekkoHeaderBar extends StatelessWidget {
     this.onBack,
     this.trailing,
     this.showMascotBadge = false,
+    this.mascotAsset = 'assets/images/tekko_wink.png',
   });
 
   @override
@@ -67,7 +69,7 @@ class TekkoHeaderBar extends StatelessWidget {
                   ),
                   child: ClipOval(
                     child: Image.asset(
-                      'assets/images/tekko_wink.png',
+                      mascotAsset,
                       fit: BoxFit.cover,
                     ),
                   ),

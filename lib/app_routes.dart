@@ -147,6 +147,11 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => const ActivityScreen(),
     ),
     GoRoute(
+      name: 'favorites',
+      path: '/favorites',
+      builder: (context, state) => const FavoriteScreen(),
+    ),
+    GoRoute(
       name: 'winner',
       path: '/winner',
       pageBuilder: (context, state) =>
@@ -282,13 +287,6 @@ final GoRouter appRouter = GoRouter(
           path: '/kidBooks',
           pageBuilder: (context, state) =>
               NoTransitionPage(child: BooksKidScreen()),
-        ),
-        GoRoute(
-          name: 'favorites',
-          path: '/favorites',
-          pageBuilder: (context, state) => NoTransitionPage(
-            child: const FavoriteScreen(),
-          ),
         ),
         GoRoute(
           name: 'settings',

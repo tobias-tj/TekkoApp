@@ -37,7 +37,7 @@ class AuthRemoteDataSource {
 
   Future<Map<String, dynamic>> login(LoginModel loginModel) async {
     try {
-      final response = await dio.get(
+      final response = await dio.post(
         ApiConstants.loginEndpoint,
         data: loginModel.toJson(),
       );

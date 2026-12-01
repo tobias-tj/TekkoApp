@@ -160,7 +160,7 @@ class _KidHomeHeaderState extends State<KidHomeHeader> {
                       child: Material(
                         color: Colors.transparent,
                         child: InkWell(
-                          onTap: () => context.go('/favorites'),
+                          onTap: () => context.push('/favorites'),
                           borderRadius: BorderRadius.circular(18),
                           child: Container(
                             width: 50,

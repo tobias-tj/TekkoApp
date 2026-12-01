@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:lottie/lottie.dart';
 import 'package:tekko/components/common/tekko_empty_state.dart';
 import 'package:tekko/components/common/tekko_header_bar.dart';
@@ -10,6 +13,7 @@ import 'package:tekko/components/games/kid_activity_option_card.dart';
 import 'package:tekko/features/api/data/bloc/activity/activity_bloc.dart';
 import 'package:tekko/features/api/data/bloc/task/task_bloc.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
+import 'package:tekko/features/services/firebase_message.dart';
 import 'package:tekko/styles/app_colors.dart';
 
 class ActivityScreen extends StatefulWidget {
@@ -21,11 +25,33 @@ class ActivityScreen extends StatefulWidget {
 
 class _ActivityScreenState extends State<ActivityScreen> {
   int? _cachedPendingTasks;
+  int _cachedPendingActivities = 0;
+  String? _nextPendingActivityTitle;
+  StreamSubscription<TekkoPushEvent>? _pushSubscription;
 
   @override
   void initState() {
     super.initState();
-    _getTaskData();
+    _loadInitialData();
+    _pushSubscription = FirebaseMessageService.pushEvents.listen((event) {
+      if (!mounted) return;
+      if (event.type == 'TASK_CREATED') {
+        _getTaskData();
+      } else if (event.type == 'ACTIVITY_CREATED') {
+        _getTodayActivities();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _pushSubscription?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadInitialData() async {
+    await _getTaskData();
+    await _getTodayActivities();
   }
 
   Future<void> _getTaskData() async {
@@ -40,6 +66,17 @@ class _ActivityScreenState extends State<ActivityScreen> {
         'No pudimos actualizar las tareas pendientes.',
       );
     }
+  }
+
+  Future<void> _getTodayActivities() async {
+    try {
+      final token = await StorageUtils.getString('token');
+      if (!mounted || token == null) return;
+      final todayFilter = DateFormat('yyyy-MM-dd').format(DateTime.now());
+      context.read<ActivityBloc>().add(
+            ActivityLoadKidRequested(dateFilter: todayFilter, token: token),
+          );
+    } catch (_) {}
   }
 
   void _handleBack() {
@@ -59,7 +96,18 @@ class _ActivityScreenState extends State<ActivityScreen> {
           BlocListener<ActivityBloc, ActivityState>(
             listener: (context, state) {
               if (state is ActivitySuccess) {
-                _getTaskData();
+                _loadInitialData();
+              } else if (state is ActivitiesKidLoadSuccess) {
+                final pending = state.activities
+                    .where((item) => item.status == 'PENDING')
+                    .toList();
+                setState(() {
+                  _cachedPendingActivities = pending.length;
+                  _nextPendingActivityTitle =
+                      pending.isNotEmpty ? pending.first.titleActivity : null;
+                });
+              } else if (state is ActivityUpdateSuccess) {
+                _getTodayActivities();
               }
             },
           ),
@@ -167,6 +215,19 @@ class _ActivityScreenState extends State<ActivityScreen> {
                               ),
                             ],
                           ),
+                        ),
+                        KidActivityOptionCard(
+                          title: 'Agenda de Hoy',
+                          subtitle: _cachedPendingActivities > 0 &&
+                                  _nextPendingActivityTitle != null
+                              ? 'Pendiente hoy: $_nextPendingActivityTitle · Toca para abrir tu calendario'
+                              : 'Revisa las actividades de hoy en tu calendario familiar',
+                          imageAsset: 'assets/images/tekko_agenda.png',
+                          badgeCount: _cachedPendingActivities,
+                          haloColor: const Color(0xFFDCEFFF),
+                          borderColor: const Color(0xFF93C4EC),
+                          lipColor: const Color(0xFF66A3D9),
+                          onTap: () => context.go('/calendar'),
                         ),
                         KidActivityOptionCard(
                           title: 'Tareas Matemáticas',

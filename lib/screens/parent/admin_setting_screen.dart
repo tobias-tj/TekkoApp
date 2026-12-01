@@ -5,11 +5,15 @@ import 'package:tekko/components/common/tekko_confirm_dialog.dart';
 import 'package:tekko/components/common/tekko_header_bar.dart';
 import 'package:tekko/components/common/tekko_top_notice.dart';
 import 'package:tekko/components/profile_icon_manager.dart';
+import 'package:tekko/components/settings/device_notifications_sheet.dart';
 import 'package:tekko/components/settings/settings_group_card.dart';
 import 'package:tekko/components/settings/settings_profile_header_card.dart';
+import 'package:tekko/features/api/data/bloc/experience/experience_bloc.dart';
 import 'package:tekko/features/api/data/bloc/setting/setting_bloc.dart';
 import 'package:tekko/features/api/data/models/details_profile_dto.dart';
+import 'package:tekko/features/core/network/dio_client.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
+import 'package:tekko/features/services/device_session_service.dart';
 import 'package:tekko/styles/app_colors.dart';
 
 class AdminSettingScreen extends StatefulWidget {
@@ -58,7 +62,11 @@ class _AdminSettingScreenState extends State<AdminSettingScreen> {
     );
 
     if (!confirmed || !mounted) return;
-    await StorageUtils.clearStorage();
+    final dio = context.read<DioClient>().dio;
+    await DeviceSessionService.deactivateOnLogout(dio);
+    if (!mounted) return;
+    context.read<ExperienceBloc>().add(const ClearExperienceCacheEvent());
+    await StorageUtils.clearSession();
     if (!mounted) return;
     context.go('/welcome');
   }
@@ -142,6 +150,13 @@ class _AdminSettingScreenState extends State<AdminSettingScreen> {
                       SettingsGroupCard(
                         title: 'Familia',
                         children: [
+                          SettingsActionTile(
+                            icon: Icons.notifications_active_outlined,
+                            title: 'Avisos y rol de este teléfono',
+                            subtitle:
+                                'Configura si es del niño, adulto o compartido',
+                            onTap: () => showDeviceNotificationsSheet(context),
+                          ),
                           SettingsActionTile(
                             icon: Icons.child_care_rounded,
                             title: 'Volver a Modo Niño',

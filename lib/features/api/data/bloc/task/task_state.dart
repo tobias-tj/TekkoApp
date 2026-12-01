@@ -46,11 +46,30 @@ class TaskGetHomeSuccess extends TaskState {
 
 class TaskUpdateSuccess extends TaskState {
   final String message;
+  final bool? isCorrect;
+  final int earnedExp;
+  final bool leveledUp;
+  final bool alreadyCompleted;
+  final ExperienceDto? experience;
 
-  const TaskUpdateSuccess({required this.message});
+  const TaskUpdateSuccess({
+    required this.message,
+    this.isCorrect,
+    this.earnedExp = 0,
+    this.leveledUp = false,
+    this.alreadyCompleted = false,
+    this.experience,
+  });
 
   @override
-  List<Object> get props => [message];
+  List<Object?> get props => [
+        message,
+        isCorrect,
+        earnedExp,
+        leveledUp,
+        alreadyCompleted,
+        experience,
+      ];
 }
 
 class TaskDeleteSuccess extends TaskState {

@@ -3,7 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class StorageUtils {
   static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
-  static const Set<String> _secureKeys = {'token'};
+  static const Set<String> _secureKeys = {'token', 'installation_id'};
 
   static Future<String?> getString(String key) async {
     if (_secureKeys.contains(key)) {
@@ -36,9 +36,42 @@ class StorageUtils {
     return prefs.getInt(key);
   }
 
+  static Future<bool?> getBool(String key) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(key);
+  }
+
+  static Future<void> remove(String key) async {
+    if (_secureKeys.contains(key)) {
+      try {
+        await _secureStorage.delete(key: key);
+      } catch (_) {}
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(key);
+  }
+
+  /// Limpia datos de sesión y cachés al cerrar sesión, pero preserva el
+  /// `installation_id` del teléfono/tablet para mantener unívoca la fila del dispositivo.
+  static Future<void> clearSession() async {
+    try {
+      await _secureStorage.delete(key: 'token');
+    } catch (_) {}
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('token');
+    await prefs.remove('levelCurrent');
+    await prefs.remove('device_role');
+    await prefs.remove('device_prefs');
+    await prefs.remove('device_role_prompted');
+    await prefs.remove('experience_cache_snapshot');
+    await prefs.remove('experience_cache_timestamp');
+    await prefs.remove('experience_cache_owner');
+  }
+
   static Future<void> clearStorage() async {
     try {
-      await _secureStorage.deleteAll();
+      await _secureStorage.delete(key: 'token');
     } catch (_) {}
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
@@ -47,6 +80,11 @@ class StorageUtils {
   static Future<void> setInt(String key, int value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(key, value);
+  }
+
+  static Future<void> setBool(String key, bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(key, value);
   }
 
   static Future<void> setString(String key, String value) async {

@@ -54,6 +54,14 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
     await _audioPlayer.play(AssetSource(soundPath));
   }
 
+  void _handleBack() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/home');
+    }
+  }
+
   void _handleFavoriteChanged(int wordId, bool isNowFavorite) {
     if (!isNowFavorite) {
       setState(() {
@@ -72,10 +80,11 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
       body: TekkoKidSceneryBackground(
         child: Column(
           children: [
-            const TekkoHeaderBar(
+            TekkoHeaderBar(
               title: 'Mis Favoritos',
               subtitle: 'Tus palabras y frases más queridas',
-              showMascotBadge: true,
+              showBack: true,
+              onBack: _handleBack,
             ),
             Expanded(
               child: _isLoading
@@ -90,8 +99,8 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
                           title: 'Aún no tienes palabras favoritas',
                           message:
                               'Toca el corazoncito en cualquier pictograma para guardarlo siempre aquí.',
-                          actionLabel: 'Ir a Pictogramas',
-                          onAction: () => context.go('/home'),
+                          actionLabel: 'Volver a Pictogramas',
+                          onAction: _handleBack,
                         )
                       : GridView.builder(
                           padding: const EdgeInsets.fromLTRB(16, 14, 16, 26),

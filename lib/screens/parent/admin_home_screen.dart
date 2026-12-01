@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -13,6 +15,7 @@ import 'package:tekko/features/api/data/bloc/activity/activity_bloc.dart';
 import 'package:tekko/features/api/data/bloc/experience/experience_bloc.dart';
 import 'package:tekko/features/api/data/models/filter_activity_dto.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
+import 'package:tekko/features/services/firebase_message.dart';
 import 'package:tekko/styles/app_colors.dart';
 
 class AdminHomeScreen extends StatefulWidget {
@@ -23,6 +26,7 @@ class AdminHomeScreen extends StatefulWidget {
 }
 
 class _AdminHomeScreenState extends State<AdminHomeScreen> {
+  StreamSubscription<TekkoPushEvent>? _pushSub;
   late DateTime _selectedDate;
   String _filter = 'All';
   bool _showMonthlyCalendar = false;
@@ -33,6 +37,24 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     super.initState();
     _selectedDate = DateTime.now();
     _loadInitialData();
+    _pushSub = FirebaseMessageService.pushEvents.listen((event) async {
+      if (!mounted) return;
+      if (event.type == 'ACTIVITY_COMPLETED' || event.type == 'LEVEL_UP') {
+        await _getActivityData();
+        final token = await StorageUtils.getString('token');
+        if (mounted && token != null) {
+          context
+              .read<ExperienceBloc>()
+              .add(FetchExperienceEvent(token, forceRefresh: true));
+        }
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _pushSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadInitialData() async {

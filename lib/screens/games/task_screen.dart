@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +11,7 @@ import 'package:tekko/components/games/kid_math_task_card.dart';
 import 'package:tekko/features/api/data/bloc/task/task_bloc.dart';
 import 'package:tekko/features/api/data/models/get_task_dto.dart';
 import 'package:tekko/features/core/utils/storage_utils.dart';
+import 'package:tekko/features/services/firebase_message.dart';
 import 'package:tekko/styles/app_colors.dart';
 
 class TasksScreen extends StatefulWidget {
@@ -19,12 +22,24 @@ class TasksScreen extends StatefulWidget {
 }
 
 class _TasksScreenState extends State<TasksScreen> {
+  StreamSubscription<TekkoPushEvent>? _pushSub;
   List<Tasks>? _cachedTasks;
 
   @override
   void initState() {
     super.initState();
     _getTaskData();
+    _pushSub = FirebaseMessageService.pushEvents.listen((event) {
+      if (mounted && event.type == 'TASK_CREATED') {
+        _getTaskData();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _pushSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _getTaskData() async {
@@ -119,8 +134,20 @@ class _TasksScreenState extends State<TasksScreen> {
                           final task = tasks[index];
                           return KidMathTaskCard(
                             task: task,
-                            onTap: () =>
-                                context.pushNamed('answerTask', extra: task),
+                            onTap: () async {
+                              final updated = await context.pushNamed<bool>(
+                                'answerTask',
+                                extra: task,
+                              );
+                              if (updated == true && mounted) {
+                                setState(() {
+                                  _cachedTasks?.removeWhere(
+                                    (item) => item.taskid == task.taskid,
+                                  );
+                                });
+                                await _getTaskData();
+                              }
+                            },
                           );
                         },
                       );

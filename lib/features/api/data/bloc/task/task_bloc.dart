@@ -2,6 +2,7 @@ import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:tekko/features/api/data/models/create_task_model.dart';
+import 'package:tekko/features/api/data/models/experience_dto.dart';
 import 'package:tekko/features/api/data/models/get_task_dto.dart';
 import 'package:tekko/features/api/data/models/update_task_status_dto.dart';
 import 'package:tekko/features/api/domain/usecases/create_task.dart';
@@ -98,8 +99,17 @@ class TaskBloc extends Bloc<TaskEvent, TaskState> {
     Emitter<TaskState> emit,
   ) async {
     try {
-      await updateStatusTask(event.updateTaskStatusDto);
-      emit(const TaskUpdateSuccess(message: 'Respuesta registrada'));
+      final result = await updateStatusTask(event.updateTaskStatusDto);
+      emit(
+        TaskUpdateSuccess(
+          message: 'Respuesta registrada',
+          isCorrect: result.isCorrect,
+          earnedExp: result.earnedExp,
+          leveledUp: result.leveledUp,
+          alreadyCompleted: result.alreadyCompleted,
+          experience: result.experience,
+        ),
+      );
     } catch (e) {
       emit(
         TaskError(

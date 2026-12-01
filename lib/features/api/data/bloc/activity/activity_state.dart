@@ -54,9 +54,19 @@ class ActivitiesKidLoadSuccess extends ActivityState {
 
 class ActivityUpdateSuccess extends ActivityState {
   final String message;
+  final int earnedExp;
+  final bool leveledUp;
+  final bool alreadyCompleted;
+  final ExperienceDto? experience;
 
-  const ActivityUpdateSuccess({required this.message});
+  const ActivityUpdateSuccess({
+    required this.message,
+    this.earnedExp = 0,
+    this.leveledUp = false,
+    this.alreadyCompleted = false,
+    this.experience,
+  });
 
   @override
-  List<Object> get props => [message];
+  List<Object> get props => [message, earnedExp, leveledUp, alreadyCompleted];
 }

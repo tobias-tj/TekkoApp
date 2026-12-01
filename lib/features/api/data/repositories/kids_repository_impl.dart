@@ -1,5 +1,6 @@
 import 'package:tekko/features/api/data/datasources/kids_remote_datasource.dart';
 import 'package:tekko/features/api/data/models/activity_kid_dto.dart';
+import 'package:tekko/features/api/data/models/completion_result_dto.dart';
 import 'package:tekko/features/api/data/models/experience_dto.dart';
 import 'package:tekko/features/api/data/models/update_task_status_dto.dart';
 import 'package:tekko/features/api/domain/repositories/kids_repository.dart';
@@ -29,7 +30,10 @@ class KidsRepositoryImpl implements KidsRepository {
   }
 
   @override
-  Future<void> updateActivity(int activityId, String token) async {
+  Future<ActivityCompletionDto> updateActivity(
+    int activityId,
+    String token,
+  ) async {
     try {
       return await remoteDataSource.updateActivity(activityId, token);
     } catch (e) {
@@ -38,7 +42,7 @@ class KidsRepositoryImpl implements KidsRepository {
   }
 
   @override
-  Future<void> updateTask(UpdateTaskStatusDto updateTask) async {
+  Future<TaskCompletionDto> updateTask(UpdateTaskStatusDto updateTask) async {
     try {
       return await remoteDataSource.updateTaskStatus(updateTask);
     } catch (e) {

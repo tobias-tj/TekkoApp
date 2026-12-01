@@ -58,7 +58,9 @@ import 'package:tekko/features/api/domain/usecases/update_profile.dart';
 import 'package:tekko/features/api/domain/usecases/update_status_task.dart';
 import 'package:tekko/features/api/domain/usecases/verify_security_pin.dart';
 import 'package:tekko/features/core/network/dio_client.dart';
+import 'package:tekko/features/core/utils/storage_utils.dart';
 import 'package:tekko/features/services/app_version_services.dart';
+import 'package:tekko/features/services/device_session_service.dart';
 import 'package:tekko/features/services/firebase_message.dart';
 import 'package:tekko/styles/app_theme.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -293,8 +295,61 @@ final class MainApp extends StatelessWidget {
             Locale('es'),
           ],
           theme: AppTheme.lightTheme,
+          builder: (context, child) => _TekkoLifecycleSync(
+            child: child ?? const SizedBox.shrink(),
+          ),
         ),
       ),
     );
   }
+}
+
+/// Sincroniza el progreso expirado y el token FCM cuando la app vuelve a
+/// primer plano, evitando peticiones redundantes durante la sesión activa.
+class _TekkoLifecycleSync extends StatefulWidget {
+  final Widget child;
+
+  const _TekkoLifecycleSync({required this.child});
+
+  @override
+  State<_TekkoLifecycleSync> createState() => _TekkoLifecycleSyncState();
+}
+
+class _TekkoLifecycleSyncState extends State<_TekkoLifecycleSync>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _reconcileOnResume();
+    }
+  }
+
+  Future<void> _reconcileOnResume() async {
+    final token = await StorageUtils.getString('token');
+    if (!mounted || token == null || token.isEmpty) return;
+
+    final dio = context.read<DioClient>().dio;
+    DeviceSessionService.ensureTokenRefreshListener(dio);
+    DeviceSessionService.syncSilentlyIfAuthorized(dio);
+
+    final expBloc = context.read<ExperienceBloc>();
+    if (expBloc.isCacheExpired) {
+      expBloc.add(FetchExperienceEvent(token, forceRefresh: true));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

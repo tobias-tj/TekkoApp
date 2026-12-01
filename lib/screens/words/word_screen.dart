@@ -73,7 +73,12 @@ class _WordScreenState extends State<WordScreen> {
                 child: Material(
                   color: Colors.transparent,
                   child: InkWell(
-                    onTap: () => context.go('/favorites'),
+                    onTap: () async {
+                      await context.push('/favorites');
+                      if (mounted) {
+                        await _loadFavorites();
+                      }
+                    },
                     borderRadius: BorderRadius.circular(16),
                     child: Container(
                       width: 44,

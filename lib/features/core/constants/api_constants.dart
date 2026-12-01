@@ -1,5 +1,5 @@
 class ApiConstants {
-  static const String baseUrl = 'https://tekko-api.yvagacore.com/api';
+  static const String baseUrl = 'http://10.10.0.162:3000/api';
   //Version Prod -->  https://tekko-api.yvagacore.com/api
   static const String registerEndpoint = '/register';
   static const String loginEndpoint = '/login';
@@ -29,4 +29,7 @@ class ApiConstants {
   static const String blockBookEndpoint = '/books/block';
   static const String deleteBlockEndpoint = '/books/deleteBlock';
   static const String getKidBooksEndpoint = '/books/listKid';
+  static const String registerDeviceEndpoint = '/devices/register';
+  static const String updateDevicePreferencesEndpoint = '/devices/preferences';
+  static const String unregisterDeviceEndpoint = '/devices/unregister';
 }

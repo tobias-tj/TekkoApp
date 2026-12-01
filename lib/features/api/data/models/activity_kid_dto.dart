@@ -18,6 +18,19 @@ class ActivityKidDto {
       required this.activityId,
       required this.status});
 
+  ActivityKidDto copyWith({String? status}) {
+    return ActivityKidDto(
+      activityDetailId: activityDetailId,
+      startActivityTime: startActivityTime,
+      expirationActivityTime: expirationActivityTime,
+      titleActivity: titleActivity,
+      descriptionActivity: descriptionActivity,
+      experienceActivity: experienceActivity,
+      activityId: activityId,
+      status: status ?? this.status,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
         'activity_detail_id': activityDetailId,
         'start_activity_time': startActivityTime,

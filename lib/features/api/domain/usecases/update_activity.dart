@@ -1,3 +1,4 @@
+import 'package:tekko/features/api/data/models/completion_result_dto.dart';
 import 'package:tekko/features/api/domain/repositories/kids_repository.dart';
 
 class UpdateActivityUseCases {
@@ -5,7 +6,7 @@ class UpdateActivityUseCases {
 
   UpdateActivityUseCases({required this.repository});
 
-  Future<void> call(int activityId, String token) async {
-    await repository.updateActivity(activityId, token);
+  Future<ActivityCompletionDto> call(int activityId, String token) async {
+    return await repository.updateActivity(activityId, token);
   }
 }
