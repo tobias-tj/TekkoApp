@@ -17,6 +17,9 @@ class BookRenderScreen extends StatefulWidget {
 }
 
 class _BookRenderScreenState extends State<BookRenderScreen> {
+  int _currentPage = 0;
+  int _totalPages = 0;
+
   @override
   void initState() {
     super.initState();
@@ -64,12 +67,31 @@ class _BookRenderScreenState extends State<BookRenderScreen> {
             child: BlocBuilder<BookBloc, BookState>(
               builder: (context, state) {
                 if (state is BookGetPdfSuccess) {
-                  return PDFView(
-                    filePath: state.file.path,
-                    enableSwipe: true,
-                    swipeHorizontal: true,
-                    autoSpacing: true,
-                    pageSnap: true,
+                  return SafeArea(
+                    child: PDFView(
+                      filePath: state.file.path,
+                      enableSwipe: true,
+                      swipeHorizontal: true,
+                      autoSpacing: true,
+                      pageFling: true,
+                      pageSnap: true,
+                      fitEachPage: true,
+                      fitPolicy: FitPolicy.BOTH,
+                      minZoom: 0.85,
+                      maxZoom: 3.5,
+                      backgroundColor: AppColors.brandCream,
+                      onRender: (pages) {
+                        if (!mounted || pages == null) return;
+                        setState(() => _totalPages = pages);
+                      },
+                      onPageChanged: (page, total) {
+                        if (!mounted) return;
+                        setState(() {
+                          _currentPage = page ?? 0;
+                          if (total != null) _totalPages = total;
+                        });
+                      },
+                    ),
                   );
                 }
 
@@ -126,6 +148,31 @@ class _BookRenderScreenState extends State<BookRenderScreen> {
               ),
             ),
           ),
+          if (_totalPages > 0)
+            Positioned(
+              top: 8,
+              right: 12,
+              child: SafeArea(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.brandChocolate.withValues(alpha: 0.88),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    'Pág. ${_currentPage + 1} / $_totalPages',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

@@ -56,10 +56,14 @@ class AppVersionService {
           current.replaceAll('+', '.').split('.').map(int.parse).toList();
       final tParts =
           target.replaceAll('+', '.').split('.').map(int.parse).toList();
+      final maxLen =
+          cParts.length > tParts.length ? cParts.length : tParts.length;
 
-      for (int i = 0; i < tParts.length; i++) {
-        if (cParts[i] < tParts[i]) return true;
-        if (cParts[i] > tParts[i]) return false;
+      for (int i = 0; i < maxLen; i++) {
+        final c = i < cParts.length ? cParts[i] : 0;
+        final t = i < tParts.length ? tParts[i] : 0;
+        if (c < t) return true;
+        if (c > t) return false;
       }
     } catch (_) {}
     return false;
